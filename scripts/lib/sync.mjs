@@ -57,6 +57,7 @@ import {
   releaseTitle,
   suggestionZipOf,
   updateAssetName,
+  pictureAssetName,
 } from "./posts.mjs";
 import { sha256, sizeText } from "./util.mjs";
 
@@ -109,7 +110,7 @@ export const normalizeState = (raw) => {
       pipeline: Number(record.pipeline) || 1,
       bodyHash: current ? String(record.bodyHash ?? "") : "",
       // The checked copies that are released (for a version 1 post: its unchecked ones).
-      files: list(record.files).filter((file) => file?.asset).map((file) => ({ source: file.source, primary: Boolean(file.primary), asset: file.asset, ...(file.update?.id ? { update: file.update } : {}), ...(file.repairs ? { repairs: file.repairs } : {}), ...(file.seen !== undefined ? { seen: file.seen } : {}), ...(file.dated ? { dated: true } : {}), ...(typeof file.startDate === "string" && file.startDate ? { startDate: file.startDate } : {}), ...(languageCodesOf(file.languages).length ? { languages: languageCodesOf(file.languages) } : {}) })),
+      files: list(record.files).filter((file) => file?.asset).map((file) => ({ source: file.source, primary: Boolean(file.primary), asset: file.asset, ...(file.update?.id ? { update: file.update } : {}), ...(file.picture?.id ? { picture: file.picture } : {}), ...(file.repairs ? { repairs: file.repairs } : {}), ...(file.seen !== undefined ? { seen: file.seen } : {}), ...(file.dated ? { dated: true } : {}), ...(typeof file.startDate === "string" && file.startDate ? { startDate: file.startDate } : {}), ...(languageCodesOf(file.languages).length ? { languages: languageCodesOf(file.languages) } : {}) })),
       // Files of this repository's older releases that the post links directly.
       hosted: [...list(record.hosted), ...list(record.files).filter((file) => file?.hosted).map((file) => ({ source: file.source, primary: Boolean(file.primary), ...file.hosted }))],
       released: record.released ?? null,
@@ -327,6 +328,8 @@ export const syncHub = async ({
       else if (file.primary) record.carried += seen;
       // Its update copy goes with it, and was never counted.
       if (file.update && assetsById.has(file.update.id)) record.stale.push({ id: file.update.id, name: file.update.name, primary: false, since: now.toISOString(), seen: 0 });
+      // And a flag file's picture.
+      if (file.picture && assetsById.has(file.picture.id)) record.stale.push({ id: file.picture.id, name: file.picture.name, primary: false, since: now.toISOString(), seen: 0 });
     }
   };
   // The copies set aside long enough ago are deleted, and their downloads carried.
@@ -395,6 +398,25 @@ export const syncHub = async ({
     try {
       const made = await upload(asset.tag, releaseTitle("scenario", asset.tag), releaseNotes("scenario"), { name, type, bytes });
       return { id: made.id, tag: made.tag, name: made.name, url: made.url, sha256: asset.sha256 };
+    } catch (error) {
+      log(`#${number}: ${name} could not be uploaded (${error?.message || error})`);
+      return null;
+    }
+  };
+
+  // A flag file's picture (check.mjs flagFile): a PNG released beside the
+  // file, which the game's cards show (index.mjs `pictures`). null when it
+  // could not be made this run: the file then waits for it.
+  const pictureCopyFor = async ({ number, asset, kind, picture, had = null }) => {
+    const hash = sha256(picture.bytes);
+    if (had && had.sha256 === hash && assetsById.has(had.id)) return had;
+    const name = pictureAssetName(asset.name, picture.type);
+    const left = assetsByName.get(`${asset.tag}/${name}`);
+    if (left) return { id: left.id, tag: left.tag, name: left.name, url: left.url, sha256: hash };
+    if (summary.copied >= maxUploads) return null;
+    try {
+      const made = await upload(asset.tag, releaseTitle(kind, asset.tag), releaseNotes(kind), { name, type: picture.type, bytes: picture.bytes });
+      return { id: made.id, tag: made.tag, name: made.name, url: made.url, sha256: hash };
     } catch (error) {
       log(`#${number}: ${name} could not be uploaded (${error?.message || error})`);
       return null;
@@ -505,7 +527,15 @@ export const syncHub = async ({
         const update = kind === "scenario" && want.primary && !test
           ? await updateCopyFor({ number, asset, type: checked.type, bytes: checked.bytes, had: known.find((file) => file.source === want.source)?.update })
           : null;
-        files.push({ source: want.source, primary: want.primary, asset, ...(update ? { update } : {}), ...(checked.repairs.length ? { repairs: checked.repairs } : {}), ...(kind === "scenario" && want.primary ? { dated: true, ...(checked.startDate ? { startDate: checked.startDate } : {}), ...(checked.languages?.length ? { languages: checked.languages } : {}) } : {}) });
+        const picture = checked.picture
+          ? await pictureCopyFor({ number, asset, kind, picture: checked.picture, had: known.find((file) => file.source === want.source)?.picture })
+          : null;
+        if (checked.picture && !picture) {
+          deferred += 1;
+          result.outcome = "waiting";
+          continue;
+        }
+        files.push({ source: want.source, primary: want.primary, asset, ...(update ? { update } : {}), ...(picture ? { picture } : {}), ...(checked.repairs.length ? { repairs: checked.repairs } : {}), ...(kind === "scenario" && want.primary ? { dated: true, ...(checked.startDate ? { startDate: checked.startDate } : {}), ...(checked.languages?.length ? { languages: checked.languages } : {}) } : {}) });
         result.outcome = checked.repairs.length ? "repaired" : "as is";
         result.repairs = checked.repairs;
         result.copy = asset.name;
@@ -815,6 +845,7 @@ export const syncHub = async ({
       if (file.primary) record.carried += countOf(record, file);
       await removeAsset(file.asset.id);
       if (file.update) await removeAsset(file.update.id);
+      if (file.picture) await removeAsset(file.picture.id);
     }
     await deleteStale(record, { all: true });
     followHosted(record, number, []);

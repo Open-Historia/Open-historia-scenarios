@@ -280,7 +280,7 @@ test("a file that is gone, too large or the wrong thing is said plainly", async 
   assert.match(hub.said(31)[0], /`world-scenario\.zip` can't be downloaded any more \(GitHub answered 404\)\. Attach it again\./);
   assert.match(hub.said(32)[0], /`huge-scenario\.zip` can't be used: it is 231 MB, and the game can import 200 MB at most\./);
   assert.match(hub.said(33)[0], /`picture\.zip` can't be used: it is a picture, not a scenario file/);
-  assert.match(hub.said(34)[0], /The attached image can't be used: it is not an image the game can read/);
+  assert.match(hub.said(34)[0], /The attached image can't be used: it is not a flag file \(\.ohflag\.json\) or an image the game can read/);
   for (const number of [31, 32, 33, 34]) {
     // The game reads a comment that carries a .zip attachment's address as a
     // suggestion on the post. These must never be one.

@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { FrameReader, writeFrames } from "./frames.mjs";
+import { imageType } from "./images.mjs";
 import { languageCodesOf } from "./scenario-languages.mjs";
 
 const WORKER = fileURLToPath(new URL("./check-worker.mjs", import.meta.url));
@@ -59,6 +60,13 @@ const workFolder = () => {
 
 // "3 minutes", "40 seconds".
 export const duration = (ms) => (ms >= 120000 ? `${Math.round(ms / 60000)} minutes` : `${Math.max(1, Math.round(ms / 1000))} second${Math.round(ms / 1000) > 1 ? "s" : ""}`);
+
+// A flag file's picture as the checks sent it: a PNG, or nothing.
+const pictureOf = (sent) => {
+  if (sent?.type !== "png" || typeof sent.base64 !== "string") return null;
+  const bytes = Buffer.from(sent.base64, "base64");
+  return imageType(bytes) === "png" ? { type: "png", bytes } : null;
+};
 
 export class Checker {
   #child = null;
@@ -195,6 +203,7 @@ export class Checker {
         ...(typeof result.startDate === "string" && result.startDate ? { startDate: result.startDate.slice(0, 40) } : {}),
         ...(languageCodesOf(result.languages).length ? { languages: languageCodesOf(result.languages) } : {}),
         ...(answer.header.has ? { bytes: answer.header.same ? bytes : answer.bytes } : {}),
+        ...(pictureOf(result.picture) ? { picture: pictureOf(result.picture) } : {}),
       };
     } catch (error) {
       if (!(error instanceof Stopped)) throw error;

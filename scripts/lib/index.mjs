@@ -10,6 +10,9 @@
 //   updates      a scenario file's checked copy -> its update copy, the same
 //                bytes, which the game downloads to update a scenario it has:
 //                its downloads are not counted in `imports`
+//   pictures     a flag file's checked copy -> its picture, a PNG, which the
+//                game's cards show (a flag file is never an SVG, and neither
+//                is anything the hub releases)
 //
 // Only what was checked is in it: a post is listed once its file has been
 // released, and with the text it had then. A post whose newer version has a
@@ -79,6 +82,7 @@ export const buildIndex = (state, { pipeline, importsOf }) => {
   const files = {};
   const imports = {};
   const updates = {};
+  const pictures = {};
   const posts = [];
   for (const [key, record] of Object.entries(state.posts)) {
     if (record.kind === "scenario") {
@@ -90,6 +94,7 @@ export const buildIndex = (state, { pipeline, importsOf }) => {
     for (const file of record.files) {
       files[file.source] = file.asset.url;
       if (file.update?.url) updates[file.asset.url] = file.update.url;
+      if (file.picture?.url) pictures[file.asset.url] = file.picture.url;
     }
     posts.push(listedPost(Number(key), record));
   }
@@ -99,5 +104,5 @@ export const buildIndex = (state, { pipeline, importsOf }) => {
     // Only on a post that is itself listed; a test post's are never listed.
     if (!suggestion.test && !suggestion.unlisted && state.posts[suggestion.post]?.released) suggestions[id] = { post: suggestion.post, zip: suggestion.zip };
   }
-  return { version: INDEX_VERSION, files, imports, posts, suggestions, updates };
+  return { version: INDEX_VERSION, files, imports, posts, suggestions, updates, ...(Object.keys(pictures).length ? { pictures } : {}) };
 };

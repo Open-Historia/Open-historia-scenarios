@@ -108,8 +108,9 @@ test("a picture too large for its use, or of a kind it cannot be, is refused", a
   await refused("flag", avif(), /it is an AVIF, which the game shows only as a scenario's cover/);
   await refused("flag", PNG.subarray(0, PNG.length - 9), /`the-file` can't be used: it is cut short/);
   await refused("flag", Buffer.alloc(0), /it is empty/);
-  await refused("flag", zip({ "a.json": "{}" }), /it is not an image/);
-  await refused("flag", Buffer.from("MZ\x90\x00 a program"), /it is not an image the game can read/);
+  // (A flag post may offer a flag file as well, since 2026-12-03: flag-files.test.mjs.)
+  await refused("flag", zip({ "a.json": "{}" }), /it is not a flag file \(\.ohflag\.json\) or an image/);
+  await refused("flag", Buffer.from("MZ\x90\x00 a program"), /it is not a flag file \(\.ohflag\.json\) or an image the game can read/);
   await refused("scenario", PNG, /it is a picture, not a scenario file/);
   await refused("scenario", Buffer.from("just some notes"), /it is not a scenario file/);
   await refused("basemap", Buffer.from("just some notes"), /it is not a basemap the game can read/);

@@ -6,16 +6,17 @@ body:
   - type: markdown
     attributes:
       value: |
-        **How to post:** the easiest way is the editor's **Flag picker → Community → ⬆ Share a flag**,
-        which opens this form for you with the name filled in.
+        **How to post:** for a flag you designed in the game's flag creator, use the game's
+        **Community → Flags → Publish a flag**: it saves a flag file (`.ohflag.json`) and opens this form
+        with the names filled in. For any other flag, the editor's **Flag picker → Community → ⬆ Share a flag**.
 
-        **Drag your flag image into the "Flag image" box below** — that image is both the flag and the
-        preview shown in the community Flags grid. PNG, JPG, WEBP, GIF and SVG all work; a wide, flag-shaped
-        image (roughly 3:2) looks best, and anything large is scaled down when someone uses it.
+        **Drag your flag file or flag image into the "Flag file or image" box below.** A flag file carries
+        the design, so others can edit a copy; an image (PNG, JPG, WEBP, GIF or SVG) is both the flag and
+        the preview shown in the community Flags grid. A wide, flag-shaped image (roughly 3:2) looks best.
 
-        Your image is checked automatically before it goes on the hub (an SVG is turned into a PNG, and a
-        comment here says so if something is wrong), and **editing this post** with a new image is how you
-        release an update.
+        Your file is checked automatically before it goes on the hub (an SVG is turned into a PNG, a flag
+        file is written again from its checked design and picture, and a comment here says so if something
+        is wrong), and **editing this post** with a new file is how you release an update.
   - type: input
     id: name
     attributes:
@@ -33,9 +34,9 @@ body:
   - type: textarea
     id: image
     attributes:
-      label: Flag image
-      description: Drag your flag image here (.png / .jpg / .webp / .gif / .svg).
-      placeholder: Drop your flag image here…
+      label: Flag file or image
+      description: Drag your flag file (.ohflag.json) or flag image (.png / .jpg / .webp / .gif / .svg) here.
+      placeholder: Drop your flag file or image here…
     validations:
       required: true
   - type: textarea

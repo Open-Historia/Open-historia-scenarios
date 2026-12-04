@@ -12,7 +12,8 @@
 //      { ok: false, error } or { ok: false, stopped: "memory" }, each with
 //      `leaving` and `peak` (the most memory this process has used, in KB),
 //      then the checked bytes (none when the file is released as it came,
-//      `same`, or is not released at all)
+//      `same`, or is not released at all). A flag file's picture is in the
+//      JSON, as `result.picture` { type, base64 }.
 // (frames.mjs says what a message is.)
 
 import { checkPostFile, checkSuggestion } from "./check.mjs";
@@ -37,7 +38,9 @@ const tooLarge = (error) => (error instanceof RangeError && /invalid (?:string|a
 const check = async (request, bytes) => {
   const isHubAddress = hubAddressTest(request.hub);
   if (request.task === "suggestion") return { header: { ok: true, result: await checkSuggestion({ bytes, label: request.label, isHubAddress }) } };
-  const { bytes: checked, ...result } = await checkPostFile({ kind: request.kind, primary: request.primary, bytes, label: request.label, isHubAddress, drawingMs: request.drawingMs });
+  const { bytes: checked, picture, ...rest } = await checkPostFile({ kind: request.kind, primary: request.primary, bytes, label: request.label, isHubAddress, drawingMs: request.drawingMs });
+  // A flag file's picture (a PNG of at most 2 MB) rides in the answer itself.
+  const result = picture ? { ...rest, picture: { type: picture.type, base64: picture.bytes.toString("base64") } } : rest;
   const has = Buffer.isBuffer(checked);
   const same = has && checked.length === bytes.length && (checked.buffer === bytes.buffer && checked.byteOffset === bytes.byteOffset ? true : checked.equals(bytes));
   return { header: { ok: true, result, has, same }, bytes: has && !same ? checked : NOTHING };

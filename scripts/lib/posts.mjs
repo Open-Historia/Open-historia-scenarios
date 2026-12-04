@@ -47,6 +47,7 @@ const BASEMAP_FILE = new RegExp(
   "i",
 );
 const IMAGE_NAME = /\.(?:png|jpe?g|webp|gif|svg)(?:[?#]|$)/i;
+const FLAG_DATA_NAME = /\.json(?:[?#]|$)/i;
 
 // The first image GitHub hosts (hubIssues.js firstHubImage).
 const IMAGE_MARKUP = /!\[[^\]]*\]\((https:\/\/[^\s)]+)\)|<img[^>]+src=["']([^"']+)["']/gi;
@@ -101,8 +102,12 @@ export const postFiles = (issue, kind = kindOfIssue(issue)) => {
     // reads a post with hubPosts.js BUNDLE_LINK_PATTERN).
     primaries.push(body.match(SCENARIO_FILE)?.[0]);
   } else if (kind === "flag") {
+    // A flag file (.ohflag.json, the game's Community tab) is the flag when
+    // the post has one (communityFlags.js FLAG_DATA_PATTERN); on an older
+    // post, the image.
+    const flagFile = [...body.matchAll(new RegExp(FLAG_FILE.source, "gi"))].map((match) => match[0]).find((link) => FLAG_DATA_NAME.test(link));
     const file = body.match(FLAG_FILE)?.[0];
-    primaries.push(firstHubImage(body) ?? (file && IMAGE_NAME.test(file) ? file : null));
+    primaries.push(flagFile ?? firstHubImage(body) ?? (file && IMAGE_NAME.test(file) ? file : null));
   } else {
     // A basemap is a data file (a vector's .zip, an old .json) or, for an image
     // basemap, the image itself; the game reads the data file first.
@@ -231,6 +236,12 @@ export const assetName = ({ post, source, type, sha256 = "", test = false }) => 
     .slice(0, 60);
   const extension = type || extensionOf(original) || "bin";
   return [assetPrefix({ post, source, test }), stem, String(sha256).slice(0, 8)].filter(Boolean).join("-") + `.${extension}`;
+};
+// The name of a flag file's picture: the file's, with "-picture" and the
+// picture's own extension ("p12-ab12cd34-plains-1a2b3c4d-picture.png").
+export const pictureAssetName = (name, type = "png") => {
+  const text = String(name ?? "");
+  return `${EXTENSION.test(text) ? text.replace(EXTENSION, "") : text}-picture.${type}`;
 };
 // The name of a copy's update copy: the same, with "-update" before the
 // extension ("p12-ab12cd34-map-1a2b3c4d-update.zip").

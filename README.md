@@ -237,7 +237,16 @@ the hub credits the music. The files themselves are in the
 
 ## Post a flag
 
-A flag is just an image — no bundle, no hash, nothing to prepare.
+**A flag you designed in the game's flag creator:** open the game's **Community** tab, choose
+**Flags**, then **Publish a flag**. Give it a name and your name, and the game saves a flag file
+(`<name>.ohflag.json`) and opens this form. Drag the file into the **Flag file or image** box and
+submit. A flag file holds the creator's design and a PNG picture of it, never an SVG: the hub reads
+the design field by field (shapes, symbols, colours, lettering; no imported artwork, which keeps
+markup), checks the picture like any flag, and releases the file written again from what it read,
+with the picture beside it. Players can then **Use** it on their country or **Edit a copy** in the
+creator.
+
+**Any other flag** is just an image — no bundle, no hash, nothing to prepare.
 
 1. In the map editor: click a region, then **Flag → Choose flag → Community → ⬆ Share a flag**.
    (It opens the form below with the name prefilled. You can also open it by hand.)
@@ -346,7 +355,8 @@ A few things are put right rather than refused. The copy the game downloads is t
 your attachment is not touched.
 
 - **An SVG becomes a PNG.** An SVG is not a picture but instructions for drawing one, and those can
-  load things and run things, so the hub never serves one. Every SVG (a flag you post, a basemap,
+  load things and run things, so the hub never serves one (a flag from the game's flag creator is
+  shared as a flag file instead: its design as checked data, and a PNG). Every SVG (a flag you post, a basemap,
   an SVG inside a scenario's `.zip` or written into its JSON) is drawn once and released as a PNG:
   a flag 1024 pixels on its longer side, a cover 1600, a basemap at its own size up to 8192. Text
   in an SVG is drawn only if it was turned into shapes ("convert to outlines") first.
