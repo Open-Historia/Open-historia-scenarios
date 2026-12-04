@@ -202,7 +202,7 @@ export const readFlagFile = (raw) => {
   if (typeof raw === "string") {
     if (raw.length > FLAG_FILE_MAX_BYTES) return { ok: false, code: "too-large" };
     try {
-      value = JSON.parse(raw.replace(/^﻿/, ""));
+      value = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
     } catch {
       return { ok: false, code: "not-a-flag-file" };
     }
