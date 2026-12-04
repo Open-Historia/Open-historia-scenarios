@@ -120,3 +120,20 @@ test("an installed hub with no flag files says nothing of pictures", async () =>
   const hub = await installed({ issues: [post(41, "flag", `![flag](${IMAGE})`)], files: { [IMAGE]: PICTURE } });
   assert.equal("pictures" in hub.index(), false);
 });
+
+// The game's reader (src/runtime/... server/flagFile.js) and this copy read a
+// picture by its own bytes: markup labelled a PNG is no picture, wherever the
+// file is read (the game reads a file a player was sent, never only the hub's copy).
+test("a flag file's picture is a PNG by its bytes, never by its label", () => {
+  const design = { format: "oh-flag", version: 1, ratio: { h: 2, w: 3 }, layers: [{ id: "r", kind: "rect", x: 450, y: 300, w: 900, h: 600, fill: "#123456" }] };
+  const markup = `data:image/png;base64,${Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>x()</script></svg>").toString("base64")}`;
+  const read = readFlagFile({ format: "oh-flag-file", version: 1, name: "Plains", design, picture: markup });
+  assert.deepEqual([read.ok, read.code], [false, "bad-picture"]);
+  const head = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).copy(head, 0);
+  head.write("IHDR", 12, "latin1");
+  head.writeUInt32BE(30000, 16);
+  head.writeUInt32BE(30000, 20);
+  const huge = readFlagFile({ format: "oh-flag-file", version: 1, name: "Plains", design, picture: `data:image/png;base64,${head.toString("base64")}` });
+  assert.deepEqual([huge.ok, huge.code], [false, "bad-picture"]);
+});
