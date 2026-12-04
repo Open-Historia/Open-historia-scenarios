@@ -69,7 +69,7 @@ needed.
    a `.ohmod.json` file and opens a [**new mod post**](https://github.com/Open-Historia/Open-historia-scenarios/issues/new?template=mod.yml)
    with its name, author, description and technical lines filled in.
 2. Drag the file into the **Mod file** box and post. Don't edit the auto-filled **Technical info** lines.
-3. The hub checks the file (a mod of the game's format, at most 2 MB, nothing in it a file could smuggle
+3. The hub checks the file (a mod of the game's format, at most 8 MB with the pictures of its stage, nothing in it a file could smuggle
    in) and copies it into the **Mod files** releases; the game lists the post once that copy is there.
 
 ## Post a basemap

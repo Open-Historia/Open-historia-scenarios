@@ -586,7 +586,8 @@ export const checkBasemapFile = async (bytes, kind, ctx) => {
 // pictures from elsewhere, nested no deeper than the game reads). A mod
 // carries no pictures and no files of its own.
 export const MOD_FORMAT = "oh-mod";
-export const MAX_MOD_BYTES = 2_000_000;
+// (Room for a mod's stage: its sprites' and backdrops' pictures, every one checked as a picture.)
+export const MAX_MOD_BYTES = 8_000_000;
 const MOD_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const MOD_PROGRAM_FORMAT = "oh-mod-program";
 const MAX_MOD_PROGRAMS = 16;
