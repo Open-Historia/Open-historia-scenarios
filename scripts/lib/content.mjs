@@ -583,8 +583,9 @@ export const checkBasemapFile = async (bytes, kind, ctx) => {
 // reads strictly again before it installs it. Here it is held to its size and
 // shape, and to every rule a hub file is held to (rules.mjs checkDocument: no
 // keys that reach into an object's prototype, no addresses that run code, no
-// pictures from elsewhere, nested no deeper than the game reads). A mod
-// carries no pictures and no files of its own.
+// pictures from elsewhere, nested no deeper than the game reads). A mod's
+// stage carries pictures as data: addresses, each checked as a picture (an
+// SVG drawn as a PNG); a mod carries no files of its own.
 export const MOD_FORMAT = "oh-mod";
 // (Room for a mod's stage: its sprites' and backdrops' pictures, every one checked as a picture.)
 export const MAX_MOD_BYTES = 8_000_000;
