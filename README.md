@@ -9,6 +9,8 @@ tabs show what's posted here for everyone:
   can apply to any country on their map)
 - Issues labeled **`basemap`** → the map editor's **Basemaps → Community** browser (custom map
   backgrounds you can build maps on).
+- Issues labeled **`mod`** → the main menu's **Modding → Community** list (mods for every game:
+  rules, figures, panels and events, written in the game's own safe language, never as code).
 - Issues labeled **`detailed map`** → **Maps → Community → Detailed maps** (large, sharp terrain
   maps that scenarios are drawn on).
 - Issues labeled **`music`** → the game's music list for scenario makers (background music a
@@ -60,6 +62,15 @@ a scenario posted in that time, under that wording, was given under CC0 1.0.
 If your scenario uses a custom basemap, that basemap also shows up on its own in the editor's
 **Basemaps → Community** browser (installable straight from the scenario's zip) — no separate upload
 needed.
+
+## Post a mod
+
+1. In the game: **Modding → your mod → Edit → Share → Publish to the community**. It saves the mod as
+   a `.ohmod.json` file and opens a [**new mod post**](https://github.com/Open-Historia/Open-historia-scenarios/issues/new?template=mod.yml)
+   with its name, author, description and technical lines filled in.
+2. Drag the file into the **Mod file** box and post. Don't edit the auto-filled **Technical info** lines.
+3. The hub checks the file (a mod of the game's format, at most 2 MB, nothing in it a file could smuggle
+   in) and copies it into the **Mod files** releases; the game lists the post once that copy is there.
 
 ## Post a basemap
 

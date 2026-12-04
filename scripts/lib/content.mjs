@@ -576,6 +576,58 @@ export const checkBasemapFile = async (bytes, kind, ctx) => {
   return result("zip", Buffer.isBuffer(built) ? built : bytes, findings, true);
 };
 
+// ---- a mod ----------------------------------------------------------------------
+
+// What a mod is (the game's src/runtime/language/mods.js): one JSON file of the
+// format "oh-mod", written in the game's own safe language, which the game
+// reads strictly again before it installs it. Here it is held to its size and
+// shape, and to every rule a hub file is held to (rules.mjs checkDocument: no
+// keys that reach into an object's prototype, no addresses that run code, no
+// pictures from elsewhere, nested no deeper than the game reads). A mod
+// carries no pictures and no files of its own.
+export const MOD_FORMAT = "oh-mod";
+export const MAX_MOD_BYTES = 2_000_000;
+const MOD_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const MOD_PROGRAM_FORMAT = "oh-mod-program";
+const MAX_MOD_PROGRAMS = 16;
+
+export const checkModFile = async (bytes, kind, ctx) => {
+  const findings = new Findings();
+  const drawn = { count: 0, cache: new Map() };
+  const { label } = ctx;
+  if (kind !== "json") {
+    findings.problem(`${label} is not a mod file: a mod is one .json file`);
+    return result(kind, bytes, findings, false);
+  }
+  if (bytes.length > MAX_MOD_BYTES) {
+    findings.problem(`${label} is ${sizeText(bytes.length)}, and a mod is at most ${sizeText(MAX_MOD_BYTES)}`);
+    return result("json", bytes, findings, false);
+  }
+  const mod = await attempt(findings, label, () => parseJson(bytes, { file: true }));
+  if (mod === FAILED) return result("json", bytes, findings, false);
+  if (!isRecord(mod) || mod.format !== MOD_FORMAT) {
+    findings.problem(`${label} is not a mod: the game's mods say \`"format": "${MOD_FORMAT}"\``);
+    return result("json", bytes, findings, false);
+  }
+  if (typeof mod.id !== "string" || !MOD_ID.test(mod.id)) findings.problem(`${label} has no id the game can read (small letters, digits and dashes)`);
+  if (typeof mod.name !== "string" || !mod.name.trim() || mod.name.length > 80) findings.problem(`${label} has no name the game can show (at most 80 letters)`);
+  const programs = mod.programs;
+  if (!Array.isArray(programs)) findings.problem(`${label} has no list of programs`);
+  else {
+    if (programs.length > MAX_MOD_PROGRAMS) findings.problem(`${label} has ${count(programs.length)} programs, and a mod has at most ${count(MAX_MOD_PROGRAMS)}`);
+    for (const [index, entry] of programs.slice(0, MAX_MOD_PROGRAMS).entries()) {
+      if (!isRecord(entry) || !isRecord(entry.program) || (entry.program.format !== undefined && entry.program.format !== MOD_PROGRAM_FORMAT) || !Array.isArray(entry.program.scripts)) {
+        findings.problem(`${label} has a program the game cannot read (program ${count(index + 1)})`);
+      }
+    }
+  }
+  for (const key of ["stats", "aiRules", "panels"]) {
+    if (mod[key] !== undefined && !Array.isArray(mod[key])) findings.problem(`${label} is damaged: its ${quoted(key)} is not what the game writes there`);
+  }
+  const changed = await checkDocument(mod, { label, findings, slots: new Slots(), ctx, drawn });
+  return result("json", changed && !findings.failed ? toJsonBytes(mod) : bytes, findings, changed);
+};
+
 // ---- a suggestion -------------------------------------------------------------
 
 export const SUGGESTION_SCHEMA = "open-historia-scenario-suggestion/1";

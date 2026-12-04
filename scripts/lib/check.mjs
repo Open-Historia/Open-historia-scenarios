@@ -8,7 +8,7 @@
 // shell, written to disk under a name it chose, or followed to an address it
 // names.
 
-import { checkBasemapFile, checkScenarioFile, checkSuggestionFile } from "./content.mjs";
+import { checkBasemapFile, checkModFile, checkScenarioFile, checkSuggestionFile } from "./content.mjs";
 import { imageType } from "./images.mjs";
 import { checkPicture, describeChange } from "./pictures.mjs";
 import { looksLikeSvg, sharedRasteriser, withinBudget } from "./svg.mjs";
@@ -86,17 +86,25 @@ export const checkPostFile = async ({ kind, primary, bytes, label, rasteriser, i
 
   if (PICTURES.has(type)) {
     if (kind === "scenario" && primary) return refused(label, "it is a picture, not a scenario file (.json or .zip)");
+    if (kind === "mod" && primary) return refused(label, "it is a picture, not a mod file (the .ohmod.json the Modding tab saves)");
     // A flag post's picture is a flag; a basemap post's is the basemap, or
     // its preview, which may be as large; anything else is a picture on a card.
     return picture(bytes, primary && kind === "flag" ? "flag" : kind === "basemap" ? "basemap" : "picture", ctx);
   }
   if (type === "zip" || type === "json") {
     if (kind === "flag") return primary ? refused(label, "it is not an image (.png, .jpg, .webp, .gif or .svg)") : skipped();
+    // A mod is one .json file; anything else attached to its post is not copied.
+    if (kind === "mod") {
+      if (!primary) return skipped();
+      if (type !== "json") return refused(label, "it is not a mod file: the Modding tab saves a mod as one .ohmod.json file");
+      return dataFile(checkModFile, bytes, type, ctx);
+    }
     return dataFile(kind === "basemap" ? checkBasemapFile : checkScenarioFile, bytes, type, ctx);
   }
   if (!primary) return skipped();
   if (kind === "scenario") return refused(label, "it is not a scenario file: the game exports a .json or a .zip");
   if (kind === "flag") return refused(label, "it is not an image the game can read (.png, .jpg, .webp, .gif or .svg)");
+  if (kind === "mod") return refused(label, "it is not a mod file: the Modding tab saves a mod as one .ohmod.json file");
   return refused(label, "it is not a basemap the game can read (an image, or the .zip the editor gave you)");
 };
 

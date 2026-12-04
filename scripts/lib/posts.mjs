@@ -1,9 +1,9 @@
-// Reading a hub post (an issue labelled "scenario", "flag" or "basemap"): which
+// Reading a hub post (an issue labelled "scenario", "flag", "basemap" or "mod"): which
 // files are attached to it, which one is THE file the game downloads, and what
 // each is called when its checked copy goes into a release.
 //
 // The patterns here are the game's own (src/runtime/hubPosts.js,
-// communityFlags.js, communityBasemaps.js, hubIssues.js in the game's
+// communityFlags.js, communityBasemaps.js, hubIssues.js, mods/communityMods.js in the game's
 // repository): the game looks a file up by the exact address it found in the
 // post, so both sides have to find the same address.
 //
@@ -11,10 +11,10 @@
 // (a .zip with suggested changes, by the game's rule): a suggestion is checked
 // where it is and never copied.
 
-export const KINDS = ["scenario", "flag", "basemap"];
+export const KINDS = ["scenario", "flag", "basemap", "mod"];
 // An issue with this label and no kind label is a test post: its files go
 // through the same checks as a real post's, and nothing of it reaches a game
-// (games list posts by the three kind labels, and it has none).
+// (games list posts by the kind labels, and it has none).
 export const TEST_LABEL = "security test";
 
 const labelsOf = (issue) => (issue?.labels ?? []).map((label) => String(label?.name ?? label ?? "").toLowerCase());
@@ -25,8 +25,8 @@ export const hasLabel = (issue, name) => labelsOf(issue).includes(String(name).t
 export const kindOfIssue = (issue) => KINDS.find((kind) => labelsOf(issue).includes(kind)) ?? null;
 
 // A test post's kind, from the start of its title: the prefix the issue forms
-// write ("[Scenario] ", "[Flag] ", "[Basemap] ").
-export const kindOfTitle = (title) => /^\s*\[(scenario|flag|basemap)\]/i.exec(String(title ?? ""))?.[1].toLowerCase() ?? null;
+// write ("[Scenario] ", "[Flag] ", "[Basemap] ", "[Mod] ").
+export const kindOfTitle = (title) => /^\s*\[(scenario|flag|basemap|mod)\]/i.exec(String(title ?? ""))?.[1].toLowerCase() ?? null;
 export const isTestPost = (issue) => hasLabel(issue, TEST_LABEL) && !kindOfIssue(issue) && !issue?.pull_request;
 
 const URL_CHARS = `[^\\s)<>"']+`;
@@ -96,7 +96,9 @@ export const postFiles = (issue, kind = kindOfIssue(issue)) => {
   const body = String(issue?.body ?? "");
   if (slowToRead(body)) return { kind, files: [], slow: true };
   const primaries = [];
-  if (kind === "scenario") {
+  if (kind === "scenario" || kind === "mod") {
+    // A mod's file is found as a scenario's is (the game's mods/communityMods.js
+    // reads a post with hubPosts.js BUNDLE_LINK_PATTERN).
     primaries.push(body.match(SCENARIO_FILE)?.[0]);
   } else if (kind === "flag") {
     const file = body.match(FLAG_FILE)?.[0];
@@ -242,7 +244,7 @@ export const assetPrefix = ({ post, source, test = false }) => `${test ? "t" : "
 
 // The release a kind's files go in: "<prefix>-<n>", a new one once the last is
 // nearly full (a release holds 1000 files).
-export const RELEASE_PREFIX = { scenario: "scenarios", flag: "flags", basemap: "basemaps" };
+export const RELEASE_PREFIX = { scenario: "scenarios", flag: "flags", basemap: "basemaps", mod: "mods" };
 export const RELEASE_FILE_LIMIT = 900;
 export const releaseNumberOf = (tag, kind) => {
   const match = new RegExp(`^${RELEASE_PREFIX[kind]}-(\\d+)$`).exec(String(tag ?? ""));
@@ -258,7 +260,7 @@ export const chooseRelease = (releases, kind) => {
   return { tag: `${RELEASE_PREFIX[kind]}-${(last?.number ?? 0) + 1}`, create: true };
 };
 export const releaseTitle = (kind, tag) => {
-  const label = { scenario: "Scenario files", flag: "Flag files", basemap: "Basemap files" }[kind];
+  const label = { scenario: "Scenario files", flag: "Flag files", basemap: "Basemap files", mod: "Mod files" }[kind];
   return `${label} (${releaseNumberOf(tag, kind)})`;
 };
 export const releaseNotes = (kind) => [
