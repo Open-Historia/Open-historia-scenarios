@@ -63,14 +63,16 @@ test("what is not a mod is refused, with the reason", async () => {
     assert.equal(result.released, false);
     assert.match(result.problems.join("\n"), pattern);
   };
-  await refused(bytes({ schema: "open-historia-scenario-bundle/2" }), /is not a mod/);
-  await refused(bytes(mod({ id: "Bad Id!" })), /no id the game can read/);
-  await refused(bytes(mod({ name: "" })), /no name the game can show/);
-  await refused(bytes(mod({ programs: "none" })), /no list of programs/);
-  await refused(bytes(mod({ programs: [{ id: "x", program: { format: "oh-achievement-program", scripts: [] } }] })), /a program the game cannot read/);
-  await refused(bytes(mod({ programs: Array.from({ length: 17 }, (_, at) => ({ id: `p${at}`, program: { scripts: [] } })) })), /a mod has at most 16/);
+  // The game's own reader says no (lib/game/src/runtime/mods/modFile.js), in the game's words.
+  await refused(bytes({ schema: "open-historia-scenario-bundle/2" }), /is not a mod the game will install: This mod could not be read\./);
+  await refused(bytes(mod({ id: "Bad Id!" })), /is not a mod the game will install: .+ \(at id\)/);
+  await refused(bytes(mod({ name: "" })), /is not a mod the game will install: .+ \(at name\)/);
+  await refused(bytes(mod({ programs: [{ id: "x", program: { format: "oh-achievement-program", scripts: [] } }] })), /is not a mod the game will install: .+ \(at programs\.0/);
+  await refused(bytes(mod({ programs: Array.from({ length: 17 }, (_, at) => ({ id: `p${at}`, program: { scripts: [] } })) })), /is not a mod the game will install/);
+  await refused(Buffer.from(" ".repeat(MAX_MOD_BYTES + 1)), /is not a mod file|This mod's file is too large/);
+  await refused(Buffer.from(`${JSON.stringify(mod()).slice(0, -1)},"description":"${"x".repeat(8_000_000)}"}`), /This mod's file is too large\./);
+  // A rule every hub file is held to, beside the game's reader.
   await refused(Buffer.from(JSON.stringify(mod()).replace('"icon":"gear"', '"icon":"gear","__proto__":{"polluted":true}')), /__proto__/);
-  await refused(bytes(mod({ description: "x".repeat(MAX_MOD_BYTES) })), /a mod is at most/);
   await refused(await zip({ "mod.json": JSON.stringify(mod()) }), /not a mod file/);
   await refused(png({ width: 20, height: 20 }), /a picture, not a mod file/);
 });
