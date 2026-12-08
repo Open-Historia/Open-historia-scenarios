@@ -313,6 +313,12 @@ export const runReview = async ({ client, read, today = new Date().toISOString()
   for (const [key, entry] of Object.entries(state.posts)) {
     const number = Number(key);
     if (!entry?.open || posts.get(number)?.review) continue;
+    // Taken down meanwhile (or its kind's label removed): not back in
+    // circulation, so nothing is said.
+    if (!posts.has(number)) {
+      state.posts[key] = { comment: entry.comment ?? null, open: false };
+      continue;
+    }
     try {
       const comment = entry.comment ? await client.getComment(entry.comment) : null;
       if (comment) await put(number, endedComment({ date: today }), comment);

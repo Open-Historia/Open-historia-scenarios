@@ -171,6 +171,13 @@ test("a review: the comment, a ticked box puts that post under review and its wo
   await review();
   assert.equal(github.on(10).length, 1);
   assert.match(github.on(10)[0], /^- \[x\] #12/m);
+
+  // #12 taken down while under review: it is not told it is back.
+  Object.assign(issues[1], { state: "closed", state_reason: "not_planned" });
+  summary = await review();
+  assert.equal(summary.ended, 0);
+  assert.doesNotMatch(github.on(12)[0], /Review over/);
+  assert.equal(JSON.parse(github.data["review.json"]).posts[12].open, false);
 });
 
 test("a post under review is out of the index, keeps its count, is not closed, and comes back when the label is off", async () => {
