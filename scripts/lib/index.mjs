@@ -16,7 +16,8 @@
 //
 // Only what was checked is in it: a post is listed once its file has been
 // released, and with the text it had then. A post whose newer version has a
-// problem stays as it last was until that is fixed.
+// problem stays as it last was until that is fixed. A post under review (the
+// "review" label) is not in it at all, and nor are the suggestions on it.
 
 import { fileNameOf } from "./posts.mjs";
 import { languageCodesOf } from "./scenario-languages.mjs";
@@ -89,8 +90,11 @@ export const buildIndex = (state, { pipeline, importsOf }) => {
       const total = importsOf(key, record);
       if (total > 0) imports[key] = total;
     }
-    // What an earlier pipeline copied was never checked, and is not offered.
-    if (!record.released || record.pipeline !== pipeline) continue;
+    // What an earlier pipeline copied was never checked, and is not offered;
+    // nor is a post under review (posts.mjs REVIEW_LABEL): not listed, and no
+    // address of its files leads to a copy, so a scenario that shares its
+    // basemap by reference cannot reach it either. Its count stays (above).
+    if (!record.released || record.pipeline !== pipeline || record.review) continue;
     for (const file of record.files) {
       files[file.source] = file.asset.url;
       if (file.update?.url) updates[file.asset.url] = file.update.url;
@@ -102,7 +106,8 @@ export const buildIndex = (state, { pipeline, importsOf }) => {
   const suggestions = {};
   for (const [id, suggestion] of Object.entries(state.suggestions)) {
     // Only on a post that is itself listed; a test post's are never listed.
-    if (!suggestion.test && !suggestion.unlisted && state.posts[suggestion.post]?.released) suggestions[id] = { post: suggestion.post, zip: suggestion.zip };
+    const on = state.posts[suggestion.post];
+    if (!suggestion.test && !suggestion.unlisted && on?.released && !on.review) suggestions[id] = { post: suggestion.post, zip: suggestion.zip };
   }
   return { version: INDEX_VERSION, files, imports, posts, suggestions, updates, ...(Object.keys(pictures).length ? { pictures } : {}) };
 };

@@ -24,7 +24,8 @@ name: Background music
 
 on:
   issues:
-    types: [opened, edited, reopened, closed, labeled]
+    # (unlabeled: the "review" label taken off puts a post back, scripts/lib/review.mjs)
+    types: [opened, edited, reopened, closed, labeled, unlabeled]
   # Picks up a download that failed for a reason that passes (the host or
   # GitHub being unwell).
   schedule:

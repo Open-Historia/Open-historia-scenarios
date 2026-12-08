@@ -104,6 +104,15 @@ export const createClient = ({ repo, token, dataBranch = DATA_BRANCH, label = LA
       return answer?.permission ?? "none";
     },
 
+    // Every issue with some other label, open or closed (the review workflow
+    // reads every kind of post).
+    listLabelled: async (name) => (await paged(`/repos/${repo}/issues?state=all&labels=${encodeURIComponent(name)}&sort=created&direction=asc`))
+      .filter((issue) => !issue.pull_request),
+    // One comment, or null when it was deleted.
+    getComment: (id) => api("GET", `/repos/${repo}/issues/comments/${id}`, { okStatuses: [404] }),
+    // Asks a workflow of this repository to run (on the default branch). What a
+    // workflow does with its own token starts no other workflow; this does.
+    dispatch: (workflow, ref = "main") => api("POST", `/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, { body: { ref } }),
     listComments: (number) => paged(`/repos/${repo}/issues/${number}/comments`),
     createComment: (number, body) => api("POST", `/repos/${repo}/issues/${number}/comments`, { body: { body } }),
     updateComment: (id, body) => api("PATCH", `/repos/${repo}/issues/comments/${id}`, { body: { body } }),
@@ -226,6 +235,7 @@ export const dryRunOf = (client, { log = console.log } = {}) => {
     updateComment: async (id, body) => would(`update comment ${id}:\n${body}\n`),
     addLabel: async (number, name) => would(`label #${number} "${name}"`),
     removeLabel: async (number, name) => would(`remove the label "${name}" from #${number}`),
+    dispatch: async (workflow) => would(`run the workflow ${workflow}`),
     closeAsNotPlanned: async (number) => would(`close #${number} as not planned`),
     closeAsCompleted: async (number) => would(`close #${number} as completed`),
     reopen: async (number) => would(`reopen #${number}`),

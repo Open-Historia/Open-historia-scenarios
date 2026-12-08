@@ -410,6 +410,43 @@ open posts only, and would show an empty hub.
 On the next run the post's files are deleted from the releases and it is gone from the index. Its
 download count is kept, should it come back.
 
+## Putting a post under review
+
+Moderators can put the **`review`** label on any post: a scenario, flag, basemap, mod, music track or
+detailed map. While the label is on, the post is **out of circulation**. Taking the label off puts it
+back exactly as it was.
+
+- **Scenarios, flags, basemaps and mods** are left out of the index the game reads: the game doesn't
+  list them, and their files can't be downloaded through the hub. A scenario that shares a basemap
+  under review by reference opens without it. Their files stay in the releases and their download
+  counts are kept.
+- **Music tracks** stay on the music list without their file, so no scenario plays them. `MUSIC.md`
+  lists them under *Under review*.
+- **Detailed maps** are archived. Their files move to the draft release nobody can download from, and
+  players who already have them keep them. Only the versions the review archived are restored
+  afterwards.
+
+The post isn't closed or reopened while it is under review. An edit made during the review is read
+once the label is off.
+
+The [**Reviews**](.github/workflows/review.yml) workflow puts a comment on each post under review.
+The comment lists **every other post built on it**, each with a box to tick:
+
+- a scenario that shares its basemap by reference, or carries the same basemap;
+- a post whose file is the same file;
+- a scenario made from its file (when the file still says so);
+- a scenario that plays its track, or is drawn on its detailed map;
+- and what is built on those.
+
+Ticking a box puts that post under review too, gives it its own comment and list, and has its kind's
+workflow run at once. A ticked box shows that a post is under review. To end a post's review, take
+the label off that post. Once the label is off, the comment says the review is over. Only people
+who may write to the repository can tick a box in the workflow's comment.
+
+The workflow tells "built on" only from what the posts and their checked files say, never from a
+title or a description. It keeps which comment belongs to each post in `review.json` on the
+**`review-index`** branch.
+
 ## Install counts
 
 A scenario's install count is **how many times its file has been downloaded from the release**,
@@ -446,7 +483,9 @@ label that already exists, so this repo must have a label named exactly **`basem
 browser (which queries `labels=basemap`) stays empty. The `scenario` and **`flag`** labels work the
 same way — **`flag` must be created before the first flag post**, or the Flags → Community browser
 stays empty no matter how many people post. **`detailed map`** must exist too, before the first
-detailed map post, and **`music`** before the first music post.
+detailed map post, and **`music`** before the first music post. The **`review`** label is made by
+the Reviews workflow the first time it puts a post under review from a ticked box; to put the very
+first post under review by hand, create it (Issues → Labels → New label).
 
 ### Detailed maps
 

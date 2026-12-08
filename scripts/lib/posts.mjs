@@ -29,6 +29,15 @@ export const kindOfIssue = (issue) => KINDS.find((kind) => labelsOf(issue).inclu
 export const kindOfTitle = (title) => /^\s*\[(scenario|flag|basemap|mod)\]/i.exec(String(title ?? ""))?.[1].toLowerCase() ?? null;
 export const isTestPost = (issue) => hasLabel(issue, TEST_LABEL) && !kindOfIssue(issue) && !issue?.pull_request;
 
+// A post with this label is under review: out of circulation, whatever its
+// kind (a scenario, flag, basemap or mod here; a music track or a detailed map
+// in their own workflows), until a maintainer takes the label off. Its file
+// stays in the releases and its count goes on; nothing the game reads names
+// it. Only people who may triage the repository can put a label on a post or
+// take one off: GitHub drops a label anyone else sets.
+export const REVIEW_LABEL = "review";
+export const isUnderReview = (issue) => hasLabel(issue, REVIEW_LABEL);
+
 const URL_CHARS = `[^\\s)<>"']+`;
 
 // The scenario file (hubPosts.js BUNDLE_LINK_PATTERN).
