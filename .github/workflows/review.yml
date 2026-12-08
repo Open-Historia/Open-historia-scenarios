@@ -1,0 +1,64 @@
+# Reviews. A maintainer puts the "review" label on any post of the hub (a
+# scenario, flag, basemap, mod, music track or detailed map) to take it out of
+# circulation until the label comes off. Each workflow that puts a kind of
+# post's files where the game finds them leaves such a post out itself: "Copy
+# post files to releases" leaves it out of the index the game reads, "Background
+# music" holds its track off the music list, "Detailed maps" archives its map.
+#
+# This one keeps a comment on each post under review listing every other post
+# built on it (a scenario that uses its basemap, plays its track or is drawn on
+# its map, a copy of its file, and what is built on those), each with a box:
+# ticking one puts that post under review too, and asks its workflow to run so
+# it leaves circulation at once. Once the label is off, the comment says so.
+# Only people who may write to the repository can tick a box in a comment
+# this workflow wrote, or put a label on a post or take one off.
+#
+# Every run looks at every post under review, so a skipped run is made up by
+# the next; the hourly run brings each list up to date as posts change.
+name: Reviews
+
+on:
+  issues:
+    types: [labeled, unlabeled]
+  # A box ticked in a review comment.
+  issue_comment:
+    types: [edited]
+  schedule:
+    - cron: "29 * * * *"
+  workflow_dispatch:
+
+permissions:
+  # review.json, on the review-index branch: which comment is each post's.
+  contents: write
+  issues: write
+  # To ask the workflow of a post just put under review to run now.
+  actions: write
+
+concurrency:
+  group: review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'Open-Historia/Open-historia-scenarios' &&
+      (github.event_name != 'issues' || github.event.label.name == 'review') &&
+      (github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '<!-- hub-review -->'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # No packages: nothing is downloaded or drawn, only posts, comments and
+      # the other workflows' lists read through the API. Nothing a post says
+      # reaches a shell.
+      - name: List what is built on each post under review, and act on ticked boxes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/review.mjs

@@ -91,7 +91,7 @@ const describe = (what, entry) => {
   // A post nothing happened to is not listed, unless it still has a problem.
   if (entry.outcome === "unchanged" && !entry.problems.length && !entry.closed) return;
   const outcome = entry.outcome === "unchanged" && entry.problems.length ? "unchanged, still refused" : entry.outcome;
-  account.push(`#${entry.number} ${what}${entry.kind ? ` (${entry.kind})` : ""}: ${outcome}${entry.closed ? ", then closed" : ""}${entry.reopened ? ", and reopened" : ""}  ${JSON.stringify(entry.title)}`);
+  account.push(`#${entry.number} ${what}${entry.kind ? ` (${entry.kind})` : ""}${entry.review ? " [under review]" : ""}: ${outcome}${entry.closed ? ", then closed" : ""}${entry.reopened ? ", and reopened" : ""}  ${JSON.stringify(entry.title)}`);
   for (const file of entry.files) {
     account.push(fileLine(file));
     for (const repair of file.repairs) account.push(`      ~ ${repair}`);
@@ -112,6 +112,8 @@ const lines = [
   `${summary.posts} post(s) on the hub; ${index.posts.length} released, with ${Object.keys(index.files).length} file(s) in the releases.`,
   `${summary.copied} checked file(s) uploaded, ${summary.kept} kept as they were, ${summary.deleted} deleted; ${unchanged} post(s) unchanged; ${summary.retired} post(s) off the hub cleared.`,
   `${summary.problems} post(s) with a file problem; ${summary.commented} comment(s) written.`,
+  ...(summary.review ? [`${summary.review} post(s) under review, left out of the index.`] : []),
+  ...(summary.read ? [`${summary.read} older scenario file(s) read again for what they use of other posts.`] : []),
   `${summary.suggestionsKept} suggestion(s) checked and kept, ${summary.suggestionsDeleted} deleted; ${Object.keys(index.suggestions).length} listed.`,
   ...(autoClose ? [`${summary.closed} post(s) closed, ${summary.reopened} reopened.`] : []),
   ...(summary.tests ? [`${summary.tests} test post(s).`] : []),

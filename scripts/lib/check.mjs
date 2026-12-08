@@ -14,6 +14,7 @@ import { FLAG_FILE_MAX_BYTES, flagFileText, readFlagFile } from "./flag-file.mjs
 import { imageType } from "./images.mjs";
 import { checkPicture, describeChange } from "./pictures.mjs";
 import { looksLikeSvg, sharedRasteriser, withinBudget } from "./svg.mjs";
+import { normalizeUses, usesAnything } from "./uses.mjs";
 import { Problem, sizeText, utf8OrNull } from "./util.mjs";
 
 // What a file is, from its first bytes: the game tells a scenario .zip from a
@@ -119,6 +120,8 @@ const dataFile = async (check, bytes, type, ctx) => {
     ...(findings.startDate ? { startDate: findings.startDate } : {}),
     // The languages a scenario ships its own text in (scenario-languages.mjs).
     ...(findings.languages?.length ? { languages: findings.languages } : {}),
+    // What it uses of the hub's other posts (uses.mjs).
+    ...(usesAnything(findings.uses) ? { uses: normalizeUses(findings.uses) } : {}),
   };
 };
 

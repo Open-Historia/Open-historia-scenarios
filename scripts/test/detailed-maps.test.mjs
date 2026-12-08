@@ -381,3 +381,35 @@ test("a post closed as not planned is not closed again as completed: its map is 
   assert.equal(summary.closed, 0);
   assert.equal(github.posts.find((entry) => entry.number === 13).state_reason, "not_planned");
 });
+
+test("a map whose post is under review is archived, its post not read, and only what the review archived comes back", async () => {
+  const github = fakeGitHub();
+  const { download, calls } = fakeDownloads({ "https://example.com/v1.pmtiles": makeMap("r1.pmtiles", { tile: "ONE" }), "https://example.com/v2.pmtiles": makeMap("r2.pmtiles", { tile: "TWO!" }) });
+  const run = () => syncDetailedMaps({ client: github.client, workDir: path.join(temp, "work"), download, today: "2026-12-08", log: () => {} });
+  github.addPost(8, body({ id: "rev", link: "https://example.com/v1.pmtiles" }));
+  await run();
+  github.editPost(8, { body: body({ id: "rev", link: "https://example.com/v2.pmtiles" }) });
+  await run();
+  // A maintainer archived version 1 by hand before the review.
+  const store = await openStore({ client: github.client, workDir: path.join(temp, "work"), log: () => {} });
+  await changeMap({ store, action: "archive", id: "rev", version: 1, reason: "old", today: "2026-12-01" });
+  await store.save("Archive rev v1");
+  const downloads = calls.length;
+
+  github.label(8, "review", "moderator");
+  github.editPost(8, { body: body({ id: "rev", link: "https://example.com/v1.pmtiles", name: "Edited while under review" }) });
+  assert.equal((await run()).review, 1);
+  let map = findMap(github.list(), "rev");
+  assert.deepEqual(map.versions.map((entry) => entry.archived?.reason), ["old", "Its post #8 is under review."]);
+  assert.equal(github.releases.find((release) => release.tag === "detailed-maps-1").assets.filter((asset) => asset.name.endsWith(".pmtiles")).length, 0, "no map file left where it can be downloaded");
+  assert.equal(calls.length, downloads, "the post is not read");
+  assert.equal(map.name, "Test world");
+
+  github.unlabel(8, "review", "moderator");
+  await run();
+  map = findMap(github.list(), "rev");
+  assert.equal(map.versions[0].archived?.reason, "old", "what was archived before stays archived");
+  assert.equal(map.versions[1].archived, undefined);
+  assert.equal(map.versions[1].url, `https://github.com/${REPO}/releases/download/detailed-maps-1/rev-v2.pmtiles`);
+  assert.equal(map.name, "Edited while under review", "and the edit is read now");
+});

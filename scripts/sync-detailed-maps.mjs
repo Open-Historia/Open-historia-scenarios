@@ -35,6 +35,7 @@ const summary = await syncDetailedMaps({ client, workDir, autoClose });
 const lines = [
   `${summary.posts} detailed map post(s); ${summary.unchanged} unchanged.`,
   `${summary.released} version(s) released, ${summary.details} post(s) with new details only, ${summary.problem} needing changes, ${summary.waiting} to try again, ${summary.deleted} map(s) deleted.`,
+  ...(summary.review ? [`${summary.review} post(s) under review, their maps archived until it is over.`] : []),
   ...(autoClose ? [`${summary.closed} post(s) closed, ${summary.reopened} reopened.`] : []),
   ...(dryRun ? ["A dry run: nothing was changed."] : []),
 ];

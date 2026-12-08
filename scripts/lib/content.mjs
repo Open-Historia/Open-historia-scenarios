@@ -27,6 +27,7 @@ import { base64Bytes, checkPicture, isDataAddress } from "./pictures.mjs";
 import { Findings, MAX_DEPTH, Slots, checkDocument } from "./rules.mjs";
 import { checkScenarioMusic } from "./scenario-music.mjs";
 import { checkScenarioLanguages } from "./scenario-languages.mjs";
+import { usesOf } from "./uses.mjs";
 import { MIB, Problem, count, isRecord, quoted, sizeText, utf8OrNull } from "./util.mjs";
 // The game's own readers (copies: scripts/copy-game-readers.mjs).
 import { MOD_FILE_MOST_CHARS, readModFileText } from "./game/src/runtime/mods/modFile.js";
@@ -321,6 +322,9 @@ const checkScenario = async (bundle, { label, findings, ctx, drawn, archive }) =
 
   let changed = false;
   const slots = new Slots();
+  // What it uses of the hub's other posts (uses.mjs), read before its link to
+  // the post it came from is taken out below: the review workflow follows it.
+  findings.uses = usesOf(bundle);
   // A file must not carry its own link to a post: the game writes that link
   // itself, when it downloads the post's file.
   if (Object.hasOwn(bundle, "hubOrigin")) {

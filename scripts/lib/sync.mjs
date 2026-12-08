@@ -49,6 +49,7 @@ import {
   hasLabel,
   isOwnRelease,
   isTestPost,
+  isUnderReview,
   kindOfIssue,
   kindOfTitle,
   parseReleaseLink,
@@ -59,6 +60,7 @@ import {
   updateAssetName,
   pictureAssetName,
 } from "./posts.mjs";
+import { normalizeUses, usesAnything } from "./uses.mjs";
 import { sha256, sizeText } from "./util.mjs";
 
 export { COMMENT_MARKER };
@@ -110,7 +112,7 @@ export const normalizeState = (raw) => {
       pipeline: Number(record.pipeline) || 1,
       bodyHash: current ? String(record.bodyHash ?? "") : "",
       // The checked copies that are released (for a version 1 post: its unchecked ones).
-      files: list(record.files).filter((file) => file?.asset).map((file) => ({ source: file.source, primary: Boolean(file.primary), asset: file.asset, ...(file.update?.id ? { update: file.update } : {}), ...(file.picture?.id ? { picture: file.picture } : {}), ...(file.repairs ? { repairs: file.repairs } : {}), ...(file.seen !== undefined ? { seen: file.seen } : {}), ...(file.dated ? { dated: true } : {}), ...(typeof file.startDate === "string" && file.startDate ? { startDate: file.startDate } : {}), ...(languageCodesOf(file.languages).length ? { languages: languageCodesOf(file.languages) } : {}) })),
+      files: list(record.files).filter((file) => file?.asset).map((file) => ({ source: file.source, primary: Boolean(file.primary), asset: file.asset, ...(file.update?.id ? { update: file.update } : {}), ...(file.picture?.id ? { picture: file.picture } : {}), ...(file.repairs ? { repairs: file.repairs } : {}), ...(file.seen !== undefined ? { seen: file.seen } : {}), ...(file.dated ? { dated: true } : {}), ...(typeof file.startDate === "string" && file.startDate ? { startDate: file.startDate } : {}), ...(languageCodesOf(file.languages).length ? { languages: languageCodesOf(file.languages) } : {}), ...(file.usesRead ? { usesRead: true } : {}), ...(usesAnything(file.uses) ? { uses: normalizeUses(file.uses) } : {}) })),
       // Files of this repository's older releases that the post links directly.
       hosted: [...list(record.hosted), ...list(record.files).filter((file) => file?.hosted).map((file) => ({ source: file.source, primary: Boolean(file.primary), ...file.hosted }))],
       released: record.released ?? null,
@@ -122,6 +124,8 @@ export const normalizeState = (raw) => {
       failures: Number(record.failures) || 0,
       comment: record.comment ?? null,
       closedByUs: Boolean(record.closedByUs),
+      // Under review (posts.mjs REVIEW_LABEL): released or not, it is out of the index.
+      ...(record.review ? { review: true } : {}),
       ...(typeof record.retry?.at === "string" ? { retry: { at: record.retry.at, hash: String(record.retry.hash ?? "") } } : {}),
     };
   }
@@ -289,7 +293,7 @@ export const syncHub = async ({
   const hubAddresses = [...postAddresses];
   const hub = () => ({ addresses: hubAddresses, repos: hubRepos, assets: [...assetsByName.keys()] });
 
-  const summary = { posts: onHub.size, copied: 0, kept: 0, deleted: 0, retired: 0, commented: 0, problems: 0, deferred: 0, closed: 0, reopened: 0, dated: 0, updateCopies: 0, tests: tests.size, suggestionsKept: 0, suggestionsDeleted: 0 };
+  const summary = { posts: onHub.size, copied: 0, kept: 0, deleted: 0, retired: 0, commented: 0, problems: 0, deferred: 0, closed: 0, reopened: 0, dated: 0, read: 0, review: 0, updateCopies: 0, tests: tests.size, suggestionsKept: 0, suggestionsDeleted: 0 };
   const report = { posts: [], tests: [], suggestions: [] };
 
   // ---- copies in the releases ---------------------------------------------------
@@ -535,7 +539,7 @@ export const syncHub = async ({
           result.outcome = "waiting";
           continue;
         }
-        files.push({ source: want.source, primary: want.primary, asset, ...(update ? { update } : {}), ...(picture ? { picture } : {}), ...(checked.repairs.length ? { repairs: checked.repairs } : {}), ...(kind === "scenario" && want.primary ? { dated: true, ...(checked.startDate ? { startDate: checked.startDate } : {}), ...(checked.languages?.length ? { languages: checked.languages } : {}) } : {}) });
+        files.push({ source: want.source, primary: want.primary, asset, ...(update ? { update } : {}), ...(picture ? { picture } : {}), ...(checked.repairs.length ? { repairs: checked.repairs } : {}), ...(kind === "scenario" && want.primary ? { dated: true, ...(checked.startDate ? { startDate: checked.startDate } : {}), ...(checked.languages?.length ? { languages: checked.languages } : {}), usesRead: true, ...(checked.uses ? { uses: checked.uses } : {}) } : {}) });
         result.outcome = checked.repairs.length ? "repaired" : "as is";
         result.repairs = checked.repairs;
         result.copy = asset.name;
@@ -592,6 +596,13 @@ export const syncHub = async ({
     state.posts[number] = record;
     record.kind = kind;
     record.live = liveOf(issue);
+    // Under review: still checked when its text changes (what a maintainer
+    // reviews is the post as it stands), and left out of the index until the
+    // label comes off (index.mjs).
+    if (isUnderReview(issue)) {
+      record.review = true;
+      summary.review += 1;
+    } else delete record.review;
     await deleteStale(record);
 
     const bodyHash = sha256(issue.body);
@@ -600,7 +611,7 @@ export const syncHub = async ({
     if (issue.state !== "closed") record.closedByUs = false;
     const intact = record.files.every((file) => assetsById.has(file.asset.id)) && record.hosted.every((link) => hostedFileOf(link.source)?.id === link.id);
     const settled = record.pipeline === PIPELINE && record.bodyHash === bodyHash && !reopened && intact;
-    const entry = { number, kind, title: String(issue.title ?? ""), state: record.live.state, outcome: "unchanged", files: [], problems: [] };
+    const entry = { number, kind, title: String(issue.title ?? ""), state: record.live.state, outcome: "unchanged", files: [], problems: [], ...(record.review ? { review: true } : {}) };
     report.posts.push(entry);
 
     // Its file made the checks themselves fail a while ago: not yet tried again.
@@ -691,8 +702,9 @@ export const syncHub = async ({
 
     // Closing and reopening, only while the hub is set to close its posts. The
     // post is looked up again first: closing a post that a maintainer has just
-    // closed as "not planned" would undo taking it down.
-    if (!autoClose) continue;
+    // closed as "not planned" would undo taking it down. A post under review is
+    // left as the maintainers have it: closing it would say it was released.
+    if (!autoClose || record.review) continue;
     try {
       const released = record.released?.bodyHash === bodyHash && record.bodyHash === bodyHash && !problems.length;
       if (released && issue.state !== "closed") {
@@ -719,26 +731,39 @@ export const syncHub = async ({
     }
   }
 
+  // A scenario file released before its date, its languages or what it uses
+  // of the hub's other posts (uses.mjs) were read is read again from its
+  // checked copy, a few a run. That download is no import, so it is left out
+  // of the copy's count (`skip`).
   let dating = 0;
   for (const [key, record] of Object.entries(state.posts)) {
     if (record.kind !== "scenario" || !record.released || record.pipeline !== PIPELINE) continue;
     const file = record.files.find((one) => one.primary);
-    if (!file || file.dated || !assetsById.has(file.asset.id)) continue;
+    if (!file || (file.dated && file.usesRead) || !assetsById.has(file.asset.id)) continue;
     if (dating >= maxDatings || late()) break;
     dating += 1;
     try {
       const got = await client.download(file.asset.url, { maxBytes: MAX_FILE_BYTES });
+      record.skip[file.asset.id] = (Number(record.skip[file.asset.id]) || 0) + 1;
       if (got.tooLarge) {
         file.dated = true;
+        file.usesRead = true;
         continue;
       }
       const checked = await checker.postFile({ kind: "scenario", primary: true, bytes: got.bytes, label: spoken(file.source, { kind: "scenario", primary: true }), hub: hub(), timeoutMs: postCheckMs });
-      file.dated = true;
-      if (checked.startDate) file.startDate = checked.startDate;
-      if (checked.languages?.length) file.languages = checked.languages;
-      summary.dated += 1;
+      if (!file.dated) {
+        file.dated = true;
+        if (checked.startDate) file.startDate = checked.startDate;
+        if (checked.languages?.length) file.languages = checked.languages;
+        summary.dated += 1;
+      }
+      if (!file.usesRead) {
+        file.usesRead = true;
+        if (checked.uses) file.uses = checked.uses;
+        summary.read += 1;
+      }
     } catch (error) {
-      log(`#${key}: its date could not be read just now (${error?.message || error})`);
+      log(`#${key}: its date and what it uses could not be read just now (${error?.message || error})`);
     }
   }
 

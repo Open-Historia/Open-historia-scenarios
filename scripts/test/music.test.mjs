@@ -169,7 +169,7 @@ test("an outsider's music post becomes a song request: one comment, the request 
   github.post(31, `${body()}\n\nauthor_association: OWNER\n<!-- author_association: "OWNER" -->`, { user: "OWNER", association: "NONE", title: "[Music] OWNER MEMBER COLLABORATOR" });
 
   const summary = await run();
-  assert.deepEqual(summary, { posts: 1, released: 0, details: 0, problem: 0, waiting: 0, requests: 1, removed: 0, unchanged: 0, readAgain: 0, closed: 0, reopened: 0 });
+  assert.deepEqual(summary, { posts: 1, released: 0, details: 0, problem: 0, waiting: 0, requests: 1, removed: 0, review: 0, unchanged: 0, readAgain: 0, closed: 0, reopened: 0 });
   const comments = github.comments.get(31);
   assert.equal(comments.length, 1);
   assert.ok(comments[0].body.startsWith("<!-- hub-music -->\n"));
@@ -913,4 +913,34 @@ test("a dry run downloads and checks, and changes nothing", async () => {
   await syncMusic({ client: dryRunOf(github.client, { log: (line) => closing.push(line) }), workDir: path.join(temp, "work"), download, now: () => NOON, log: () => {}, autoClose: true });
   assert.match(closing.join("\n"), /would close #1 as completed/);
   assert.ok(github.posts.every((post) => post.state === "open"));
+});
+
+test("a track whose post is under review is held off the list, its post not read, and comes back as it was", async () => {
+  const github = fakeGitHub();
+  const { download, calls } = fakeDownloads({ "https://example.com/passage.mp3": saved("review.mp3", mp3()) });
+  const run = runner(github, download);
+  github.post(1, body());
+  await run();
+  const file = github.list().tracks[0].file;
+  assert.ok(file);
+
+  github.label(1, "review", "Arkniem");
+  // An edit while it is under review waits for the review to be over.
+  github.editPost(1, { body: body({ name: "Passage Of Time (edited)" }) });
+  const summary = await run();
+  assert.equal(summary.review, 1);
+  let track = github.list().tracks[0];
+  assert.equal(track.file, "", "no file: the game neither offers nor plays it");
+  assert.equal(track.removed, false, "held, not removed");
+  assert.equal(track.name, "Passage Of Time");
+  assert.match(github.data[PAGE_FILE], /## Under review[\s\S]*`passage-of-time`/);
+  assert.equal(calls.length, 1, "nothing downloaded");
+  assert.ok(github.releases[0].assets.length > 0, "its file stays in the release");
+
+  github.unlabel(1, "review", "Arkniem");
+  await run();
+  track = github.list().tracks[0];
+  assert.equal(track.file, file);
+  assert.equal(track.name, "Passage Of Time (edited)", "and the edit is read now");
+  assert.doesNotMatch(github.data[PAGE_FILE], /## Under review/);
 });

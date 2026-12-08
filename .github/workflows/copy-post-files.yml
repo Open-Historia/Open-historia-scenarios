@@ -3,7 +3,9 @@
 # releases, where the game downloads them and GitHub counts the downloads, and
 # writes the index the game reads to the hub-index branch. A post whose file
 # has a problem is not released: it gets a comment saying what is wrong,
-# removed again once the post is fixed.
+# removed again once the post is fixed. A post with the "review" label is left
+# out of the index until the label comes off (the "Reviews" workflow lists
+# what is built on it).
 #
 # Every run looks at every post, so a run that was skipped or failed is made
 # up by the next one: nothing here depends on which post started it. It runs

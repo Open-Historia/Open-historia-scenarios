@@ -18,7 +18,10 @@ export const tagsText = (tags) => (tags ?? []).join(", ");
 
 export const buildPage = (list, state, { repo }) => {
   const postUrl = (number) => `https://github.com/${repo}/issues/${number}`;
-  const shown = list.tracks.filter((track) => !track.removed);
+  // A track under review (the "review" label on its post) has no file on the
+  // list until the label comes off: it is named apart, without its details.
+  const shown = list.tracks.filter((track) => !track.removed && track.file);
+  const held = list.tracks.filter((track) => !track.removed && !track.file);
   const removed = list.tracks.filter((track) => track.removed);
   const lines = [
     "# Background music",
@@ -55,6 +58,11 @@ export const buildPage = (list, state, { repo }) => {
         "",
       );
     }
+  }
+  if (held.length) {
+    lines.push("## Under review", "", "These tracks are out of circulation while their posts are under review: no scenario plays them until the review is over.", "");
+    for (const track of held) lines.push(`- \`${cell(track.id)}\` (${track.post ? `[${cell(track.name)}](${postUrl(track.post)})` : cell(track.name)})`);
+    lines.push("");
   }
   if (removed.length) {
     lines.push("## Removed tracks", "", "These IDs are never used again, so a scenario that names one is never given other music in its place.", "");

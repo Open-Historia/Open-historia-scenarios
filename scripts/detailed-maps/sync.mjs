@@ -52,7 +52,7 @@ import {
 import { buildPage } from "./page.mjs";
 import { inspectMap, megabytes } from "./pmtiles.mjs";
 import { imageType } from "../lib/images.mjs";
-import { firstHubImage } from "../lib/posts.mjs";
+import { firstHubImage, isUnderReview } from "../lib/posts.mjs";
 
 export const MARKER = "<!-- detailed-map-check -->";
 const BOT = "github-actions[bot]";
@@ -397,7 +397,7 @@ export const syncDetailedMaps = async ({
   fs.mkdirSync(workDir, { recursive: true });
   const store = await openStore({ client, workDir, log });
   const { list, state } = store;
-  const summary = { posts: 0, released: 0, details: 0, problem: 0, waiting: 0, deleted: 0, unchanged: 0, closed: 0, reopened: 0 };
+  const summary = { posts: 0, released: 0, details: 0, problem: 0, waiting: 0, deleted: 0, review: 0, unchanged: 0, closed: 0, reopened: 0 };
   // Closed this run: kept with the posts' records, saved once at the end.
   let closedAny = false;
   // A post whose map is on the list is closed as completed, as the hub's other posts are once released.
@@ -455,6 +455,31 @@ export const syncDetailedMaps = async ({
       }
       summary.unchanged += 1;
       continue;
+    }
+
+    // Under review (the "review" label, scripts/lib/posts.mjs): every version
+    // still offered is archived, as a maintainer's archive does (its file moved
+    // to the draft release nobody can download from; players who have it keep
+    // it), and the post is not read until the label comes off. Then the same
+    // versions are restored, and none that was archived before.
+    if (isUnderReview(issue)) {
+      if (map && !record.review) {
+        const offered = map.versions.filter((entry) => !entry.deleted && !entry.archived).map((entry) => entry.version);
+        for (const version of offered) await changeMap({ store, action: "archive", id: map.id, version, reason: `Its post #${number} is under review.`, today });
+        record.review = { versions: offered, since: today };
+        state.posts[number] = record;
+        await store.save(`Archive ${map.id} while #${number} is under review`);
+      }
+      summary.review += 1;
+      continue;
+    }
+    if (record.review) {
+      for (const version of map ? record.review.versions : []) {
+        if (map.versions.find((entry) => entry.version === version)?.archived) await changeMap({ store, action: "restore", id: map.id, version, today });
+      }
+      delete record.review;
+      state.posts[number] = record;
+      await store.save(`Restore ${map?.id ?? `#${number}`}: the review of #${number} is over`);
     }
 
     const bodyHash = sha256Text(issue.body);

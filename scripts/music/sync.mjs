@@ -34,6 +34,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PassingError, PROBLEM_LABEL, STATE_FILE, sha256File, sha256Text } from "../detailed-maps/maps.mjs";
 import { setStatus } from "../detailed-maps/sync.mjs";
+import { isUnderReview } from "../lib/posts.mjs";
 import { inspectAudio, megabytesText } from "./audio.mjs";
 import { checkForm, parseForm } from "./form.mjs";
 import {
@@ -336,7 +337,7 @@ export const syncMusic = async ({
   const store = await openStore({ client, now, log });
   const { list, state } = store;
   const today = now().toISOString().slice(0, 10);
-  const summary = { posts: 0, released: 0, details: 0, problem: 0, waiting: 0, requests: 0, removed: 0, unchanged: 0, readAgain: 0, closed: 0, reopened: 0 };
+  const summary = { posts: 0, released: 0, details: 0, problem: 0, waiting: 0, requests: 0, removed: 0, review: 0, unchanged: 0, readAgain: 0, closed: 0, reopened: 0 };
   // Who may write to the repository, asked once a run for each approver.
   const permissions = new Map();
   // Closed this run: kept with the posts' records, saved once at the end.
@@ -401,6 +402,27 @@ export const syncMusic = async ({
       }
       summary.unchanged += 1;
       continue;
+    }
+
+    // Under review (the "review" label, scripts/lib/posts.mjs): its track stays
+    // on the list without its file, which is how the game knows a track it may
+    // not play, and the post is not read until the label comes off. The file
+    // stays in the release; the list gets it back as it was.
+    if (isUnderReview(issue)) {
+      if (track && track.file && !record.review) {
+        record.review = { file: track.file, since: today };
+        track.file = "";
+        state.posts[number] = record;
+        await store.save(`Hold ${track.id} while #${number} is under review`);
+      }
+      summary.review += 1;
+      continue;
+    }
+    if (record.review) {
+      if (track && !track.removed && !track.file) track.file = record.review.file;
+      delete record.review;
+      state.posts[number] = record;
+      await store.save(`Put ${track?.id ?? `#${number}`} back on the list: its review is over`);
     }
 
     const bodyHash = sha256Text(issue.body);
