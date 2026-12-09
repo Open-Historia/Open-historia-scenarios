@@ -62,7 +62,7 @@ test("what the hub releases is a file the game's reader takes", async () => {
 // Round two I3: what the hub released and the game then refused to install.
 test("a mod the game would refuse to install is refused here, in the game's words", async () => {
   const said = async (name) => (await gate(SAMPLE_FILES.find((s) => s.name.startsWith(name)))).problems.join("\n");
-  assert.match(await said("a mod whose stage picture is a web address"), /is not a mod the game will install: A picture is not a PNG, JPEG, GIF or WebP picture, or is too large\. \(at stage\.backdrops\.0\.picture\)/);
+  assert.match(await said("a mod whose stage picture is a web address"), /is not a mod the game will install: A picture is not a PNG, JPEG, GIF or WebP picture, or is too large\. \(at stage\.sprites\.0\.costumes\.0\.picture\)/);
   assert.match(await said("a mod whose stage picture says it is 2,100 by 2,100"), /A picture is not a PNG/);
   assert.match(await said("a mod with 16 programs the game cannot read"), /is not a mod the game will install/);
   assert.match(await said("a mod that does not say its format"), /This mod could not be read\./);
