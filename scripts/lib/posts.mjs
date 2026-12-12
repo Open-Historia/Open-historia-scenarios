@@ -40,9 +40,42 @@ export const isUnderReview = (issue) => hasLabel(issue, REVIEW_LABEL);
 
 const URL_CHARS = `[^\\s)<>"']+`;
 
+// ---- posts the game makes for a signed-in player ----------------------------------
+// A player signed in to an Open Historia account publishes in one click: the
+// game's account server keeps the file and the "Open Historia Publisher"
+// GitHub App makes the post (the game's cloud/src/publish.js). Such a post
+// names its file at the account server, and its player in two lines only the
+// App writes. Both are trusted for the App's posts alone: a person's post may
+// not name a file there (the file is refused), and lines a person wrote name
+// nobody.
+//
+// The App's account on GitHub: "<its slug>[bot]". HUB_PUBLISHER_LOGIN (an
+// Actions variable) when the App was given another name.
+export const PUBLISHER_LOGIN = "open-historia-publisher[bot]";
+const publisherLogin = () => String(process.env.HUB_PUBLISHER_LOGIN || PUBLISHER_LOGIN).toLowerCase();
+export const isPublisherPost = (issue) => {
+  const login = String(issue?.user?.login ?? "").toLowerCase();
+  return Boolean(login) && login === publisherLogin() && (issue?.user?.type === undefined || issue.user.type === "Bot");
+};
+// Where the account server keeps published files: /v1/hub/files/<sha256>/<name>.
+export const PUBLISHER_HOST = "api.openhistoria.com";
+const PUBLISHER_FILE = "api\\.openhistoria\\.com/v1/hub/files/[0-9a-f]{64}/[A-Za-z0-9][A-Za-z0-9._-]{0,79}";
+export const isPublisherFile = (url) => new RegExp(`^https://${PUBLISHER_FILE}$`).test(String(url ?? ""));
+// The player the App's post names (null for any other post): their account's
+// id and the name they had when it was published.
+const ACCOUNT_LINE = /^[ \t]*Open-Historia-Account:[ \t]*(a[0-9a-f]{24})[ \t]*$/m;
+const NAME_LINE = /^[ \t]*Open-Historia-Name:[ \t]*(\S.{0,39}?)[ \t]*$/m;
+export const publisherOf = (issue) => {
+  if (!isPublisherPost(issue)) return null;
+  const body = String(issue?.body ?? "");
+  const account = ACCOUNT_LINE.exec(body)?.[1];
+  const name = NAME_LINE.exec(body)?.[1];
+  return account && name ? { account, name } : null;
+};
+
 // The scenario file (hubPosts.js BUNDLE_LINK_PATTERN).
 const SCENARIO_FILE = new RegExp(
-  `https://(?:github\\.com/${URL_CHARS}/releases/download/${URL_CHARS}\\.(?:json|zip)|github\\.com/${URL_CHARS}/files/${URL_CHARS}|github\\.com/user-attachments/files/${URL_CHARS}|raw\\.githubusercontent\\.com/${URL_CHARS}\\.json)`,
+  `https://(?:${PUBLISHER_FILE}\\.zip|github\\.com/${URL_CHARS}/releases/download/${URL_CHARS}\\.(?:json|zip)|github\\.com/${URL_CHARS}/files/${URL_CHARS}|github\\.com/user-attachments/files/${URL_CHARS}|raw\\.githubusercontent\\.com/${URL_CHARS}\\.json)`,
   "i",
 );
 // A flag attached as a file rather than shown as an image (communityFlags.js FILE_LINK_PATTERN).
@@ -60,7 +93,7 @@ const FLAG_DATA_NAME = /\.json(?:[?#]|$)/i;
 
 // The first image GitHub hosts (hubIssues.js firstHubImage).
 const IMAGE_MARKUP = /!\[[^\]]*\]\((https:\/\/[^\s)]+)\)|<img[^>]+src=["']([^"']+)["']/gi;
-const GITHUB_IMAGE = /^https:\/\/(?:github\.com\/|(?:[a-z0-9-]+\.)*githubusercontent\.com\/)/i;
+const GITHUB_IMAGE = /^https:\/\/(?:github\.com\/|(?:[a-z0-9-]+\.)*githubusercontent\.com\/|api\.openhistoria\.com\/v1\/hub\/files\/)/i;
 export const firstHubImage = (body) => {
   for (const match of String(body ?? "").matchAll(IMAGE_MARKUP)) {
     const url = String(match[1] ?? match[2] ?? "").trim();
@@ -69,9 +102,10 @@ export const firstHubImage = (body) => {
   return null;
 };
 
-// Everything GitHub itself stores for a post: files and images dragged into it.
+// Everything GitHub itself stores for a post: files and images dragged into it
+// (and, for a post the App made, what the account server keeps for it).
 const ATTACHMENT = new RegExp(
-  `https://(?:github\\.com/user-attachments/(?:files|assets)/${URL_CHARS}|github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/files/${URL_CHARS}|user-images\\.githubusercontent\\.com/${URL_CHARS})`,
+  `https://(?:${PUBLISHER_FILE}|github\\.com/user-attachments/(?:files|assets)/${URL_CHARS}|github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/files/${URL_CHARS}|user-images\\.githubusercontent\\.com/${URL_CHARS})`,
   "gi",
 );
 

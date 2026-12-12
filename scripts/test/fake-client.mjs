@@ -110,7 +110,8 @@ export const fakeHub = ({ issues = [], releases = [], data = {}, files = {} } = 
       call("deleteAsset", assetId);
       for (const release of hub.releases) release.assets = release.assets.filter((asset) => asset.id !== assetId);
     },
-    download: async (url) => {
+    download: async (url, { publisher = false } = {}) => {
+      if (publisher) call("downloadAtServer", url);
       call("download", url);
       const bytes = hub.files.get(url);
       if (bytes instanceof Error) throw bytes;

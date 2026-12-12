@@ -63,6 +63,12 @@ If your scenario uses a custom basemap, that basemap also shows up on its own in
 **Basemaps → Community** browser (installable straight from the scenario's zip) — no separate upload
 needed.
 
+**Signed in to an Open Historia account?** Then **Publish to Hub** does all of it in one click: the game
+sends the file to its account server, and the post is made for you by the **Open Historia Publisher** app.
+The post names you (your Open Historia name, linked to your profile in the game), and its file is checked
+and released like any other. Such a post's file is kept at `api.openhistoria.com/v1/hub/files/…`; only the
+app's own posts may name a file there. To release a new version, publish the scenario again from the game.
+
 ## Post a mod
 
 1. In the game: **Modding → your mod → Edit → Share → Publish to the community**. It saves the mod as

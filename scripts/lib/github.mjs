@@ -169,8 +169,10 @@ export const createClient = ({ repo, token, dataBranch = "hub-index", dryRun = f
     // size } for one over `maxBytes`. Saved to a temporary file on the way
     // (lib/download.mjs) and read from there. Never sent the token: these are
     // public, and some are served from outside GitHub.
-    download: async (url, { maxBytes = MAX_FILE_BYTES } = {}) => {
-      const downloaded = await downloadFile(url, { maxBytes });
+    // `publisher`: a file the game's account server keeps, which only a post
+    // the publisher app made may name (posts.mjs isPublisherFile).
+    download: async (url, { maxBytes = MAX_FILE_BYTES, publisher = false } = {}) => {
+      const downloaded = await downloadFile(url, { maxBytes, publisher });
       if (downloaded.tooLarge) return { tooLarge: true, size: downloaded.size };
       try {
         return { bytes: fs.readFileSync(downloaded.file), size: downloaded.size, sha256: downloaded.sha256 };
