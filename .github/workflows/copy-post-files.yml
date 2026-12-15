@@ -75,4 +75,7 @@ jobs:
           # that can list closed posts are the ones people have: every build
           # before them lists open posts only, and would show an empty hub.
           HUB_AUTOCLOSE: ${{ vars.HUB_AUTOCLOSE }}
+          # The publisher app's account, when the App is not called "Open
+          # Historia Publisher" (scripts/lib/posts.mjs PUBLISHER_LOGIN).
+          HUB_PUBLISHER_LOGIN: ${{ vars.HUB_PUBLISHER_LOGIN }}
         run: node scripts/sync-hub.mjs

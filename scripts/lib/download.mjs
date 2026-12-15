@@ -12,8 +12,10 @@ import os from "node:os";
 import path from "node:path";
 
 // Where a post's attachment may be downloaded from: GitHub's own hosts, and
-// the storage GitHub redirects to.
+// the storage GitHub redirects to; and, for a post the game's publisher app
+// made (posts.mjs isPublisherFile), the game's account server.
 const DOWNLOAD_HOSTS = /^(?:github\.com|(?:[a-z0-9-]+\.)*githubusercontent\.com|github-production-[a-z0-9-]+\.s3\.amazonaws\.com)$/i;
+const PUBLISHER_HOSTS = /^api\.openhistoria\.com$/i;
 const HOP_TIMEOUT_MS = 180000;
 const USER_AGENT = "open-historia-hub-files";
 
@@ -34,11 +36,11 @@ const get = (url) => new Promise((resolve, reject) => {
   request.on("error", reject);
 });
 
-const attempt = async (source, maxBytes) => {
+const attempt = async (source, maxBytes, publisher = false) => {
   let current = new URL(source);
   let response;
   for (let hop = 0; ; hop += 1) {
-    if (current.protocol !== "https:" || !DOWNLOAD_HOSTS.test(current.hostname)) {
+    if (current.protocol !== "https:" || !(DOWNLOAD_HOSTS.test(current.hostname) || (publisher && PUBLISHER_HOSTS.test(current.hostname)))) {
       throw new DownloadError("it is not hosted by GitHub", { transient: false });
     }
     response = await get(current);
@@ -106,10 +108,10 @@ const attempt = async (source, maxBytes) => {
 // { file, size, sha256, head }, or { tooLarge: true, size } for a file over
 // `maxBytes`. Tried three times when the failure may pass; throws a
 // DownloadError whose `transient` says whether trying later could help.
-export const downloadFile = async (source, { maxBytes }) => {
+export const downloadFile = async (source, { maxBytes, publisher = false }) => {
   for (let tries = 1; ; tries += 1) {
     try {
-      return await attempt(source, maxBytes);
+      return await attempt(source, maxBytes, publisher);
     } catch (error) {
       const transient = error instanceof DownloadError ? error.transient : true;
       if (!transient || tries >= 3) {

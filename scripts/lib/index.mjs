@@ -27,7 +27,7 @@ export const MAX_BODY_CHARACTERS = 20000;
 
 // The lines the game looks for anywhere in a post's body (hubPosts.js,
 // communityFlags.js, communityBasemaps.js).
-const TECHNICAL_LINE = /^[ \t]*(?:Scenario-Key|Flags-Count|Basemap-Hash|Basemap-Kind|Flag-Code|Flag-Polity):.*$/gim;
+const TECHNICAL_LINE = /^[ \t]*(?:Scenario-Key|Flags-Count|Basemap-Hash|Basemap-Kind|Flag-Code|Flag-Polity|Open-Historia-Account|Open-Historia-Name):.*$/gim;
 
 // A post's body, at most MAX_BODY_CHARACTERS long. A longer one is cut, and
 // what the game needs from the part that was cut is put after it: the
@@ -63,7 +63,10 @@ const listedPost = (number, record) => {
     state: live.state === "closed" ? "closed" : "open",
     title: released.title,
     body: limitedBody(released.body, record.files.map((file) => file.source)),
-    user: released.user,
+    // A post the publisher app made shows its player, by their Open Historia
+    // name, and carries their account, which the game links to their profile.
+    user: released.publisher ? { login: released.publisher.name } : released.user,
+    ...(released.publisher ? { open_historia: { account: released.publisher.account, name: released.publisher.name } } : {}),
     html_url: released.html_url,
     created_at: released.created_at,
     updated_at: live.updated_at ?? released.created_at,

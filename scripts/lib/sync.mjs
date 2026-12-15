@@ -48,12 +48,15 @@ import {
   fileNameOf,
   hasLabel,
   isOwnRelease,
+  isPublisherFile,
+  isPublisherPost,
   isTestPost,
   isUnderReview,
   kindOfIssue,
   kindOfTitle,
   parseReleaseLink,
   postFiles,
+  publisherOf,
   releaseNotes,
   releaseTitle,
   suggestionZipOf,
@@ -172,6 +175,9 @@ const snapshotOf = (issue, bodyHash) => ({
   html_url: String(issue.html_url ?? ""),
   created_at: String(issue.created_at ?? ""),
   author_association: String(issue.author_association ?? "NONE"),
+  // A post the game's publisher app made for a signed-in player: who it is
+  // (posts.mjs publisherOf), which the index shows instead of the App.
+  ...(publisherOf(issue) ? { publisher: publisherOf(issue) } : {}),
 });
 const liveOf = (issue) => ({
   state: issue.state === "closed" ? "closed" : "open",
@@ -435,7 +441,9 @@ export const syncHub = async ({
   // what happened to each file, for the report and for a test post's comment.
   // For a real post only THE file's problems are the post's, and nothing else
   // is looked at until THE file is right; a test post has every file judged.
-  const checkFiles = async ({ number, kind, files: named, slow = false, known, test = false }) => {
+  // `publisher`: the post is the publisher app's, so the files it names at the
+  // game's account server may be fetched (posts.mjs isPublisherFile).
+  const checkFiles = async ({ number, kind, files: named, slow = false, known, test = false, publisher = false }) => {
     const files = [];
     const problems = [];
     const results = [];
@@ -467,9 +475,14 @@ export const syncHub = async ({
         }
         continue;
       }
+      const atServer = isPublisherFile(want.source);
+      if (atServer && !publisher) {
+        fail(`${label} can't be used: it is kept by the game's account server, and only a post the game made for a signed-in player may name a file there. Attach the file to the post instead.`, false);
+        continue;
+      }
       let got;
       try {
-        got = await client.download(want.source, { maxBytes: MAX_FILE_BYTES });
+        got = await client.download(want.source, { maxBytes: MAX_FILE_BYTES, ...(atServer ? { publisher: true } : {}) });
       } catch (error) {
         const transient = error?.transient !== false;
         fail(transient
@@ -624,7 +637,7 @@ export const syncHub = async ({
     } else if (!settled) {
       const { files: named, slow } = postFiles(issue, kind);
       followHosted(record, number, named);
-      const attempt = await checkFiles({ number, kind, files: named, slow, known: record.files });
+      const attempt = await checkFiles({ number, kind, files: named, slow, known: record.files, publisher: isPublisherPost(issue) });
       entry.files = attempt.results;
       entry.outcome = outcomeOf(attempt.problems, attempt.deferred, attempt.results);
       summary.deferred += attempt.deferred;
@@ -825,7 +838,7 @@ export const syncHub = async ({
       body = testComment({ note: TEST_NOTES.noKind });
     } else {
       const { files: named, slow } = postFiles(issue, kind);
-      const attempt = await checkFiles({ number, kind, files: named, slow, known: record.files, test: true });
+      const attempt = await checkFiles({ number, kind, files: named, slow, known: record.files, test: true, publisher: isPublisherPost(issue) });
       entry.files = attempt.results;
       entry.outcome = outcomeOf(attempt.problems, attempt.deferred, attempt.results);
       entry.problems = attempt.problems.map((problem) => problem.text);
