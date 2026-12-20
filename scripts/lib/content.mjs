@@ -22,6 +22,7 @@
 // reason to refuse it.
 
 import { featureCollectionProblem, looksLikeFeatureCollection, pmtilesProblem } from "./geodata.mjs";
+import { sampleOf, shareOf } from "./hand-drawn-map.mjs";
 import { IMAGE_MIME } from "./images.mjs";
 import { base64Bytes, checkPicture, isDataAddress } from "./pictures.mjs";
 import { Findings, MAX_DEPTH, Slots, checkDocument } from "./rules.mjs";
@@ -212,6 +213,8 @@ const checkLooseEntry = async (archive, name, { findings, ctx, drawn, use = null
   if (JSON_NAMES.has(extension)) {
     const json = await attempt(findings, label, () => parseJson(bytes));
     if (json === FAILED) return;
+    // Any map in the file, whether or not the game would draw it.
+    sampleOf(json, findings.mapSample);
     if (isMap || BASEMAP_MAP.test(name)) {
       const wrong = featureCollectionProblem(json);
       if (wrong) findings.problem(`${label} is not a map the game can draw: ${wrong}`);
@@ -252,6 +255,7 @@ const checkBasemapPayload = (payload, { label, findings, slots, kind = null }) =
     else slots.fields.set(payload, { ...slots.fields.get(payload), dataUrl: "basemap" });
   }
   if (hasMap) {
+    sampleOf(payload.geojson, findings.mapSample);
     const wrong = featureCollectionProblem(payload.geojson);
     if (wrong) findings.problem(`the basemap in ${label} is not a map the game can draw: ${wrong}`);
   }
@@ -365,6 +369,7 @@ const checkScenario = async (bundle, { label, findings, ctx, drawn, archive }) =
   };
   const checkMap = (key, json, named) => {
     if (key === "backgroundData") return checkBasemapPayload(json, { label: named, findings, slots });
+    sampleOf(json, findings.mapSample);
     const wrong = featureCollectionProblem(json);
     if (wrong) findings.problem(`${named} is not a map the game can draw: ${wrong}`);
     return undefined;
@@ -511,7 +516,11 @@ const checkScenario = async (bundle, { label, findings, ctx, drawn, archive }) =
   return changed;
 };
 
-const result = (type, bytes, findings, changed) => ({ type, bytes, findings, changed });
+const result = (type, bytes, findings, changed) => {
+  // How much of the hand-drawn map the file's maps hold (hand-drawn-map.mjs).
+  if (findings.mapSample.size) findings.mapShare = shareOf(findings.mapSample);
+  return { type, bytes, findings, changed };
+};
 
 // A scenario file: `kind` is "zip" or "json", which the caller told by the
 // file's first bytes. { type, bytes, findings, changed }: `bytes` are what is
@@ -558,6 +567,7 @@ export const checkBasemapFile = async (bytes, kind, ctx) => {
       checkBasemapPayload(json.payload, { label, findings, slots, kind: json.basemap?.kind === "vector" ? "vector" : "image" });
       if (isRecord(json.basemap)) slots.fields.set(json.basemap, { thumbnail: "picture" });
     } else if (looksLikeFeatureCollection(json)) {
+      sampleOf(json, findings.mapSample);
       const wrong = featureCollectionProblem(json);
       if (wrong) findings.problem(`${label} is not a map the game can draw: ${wrong}`);
     } else {

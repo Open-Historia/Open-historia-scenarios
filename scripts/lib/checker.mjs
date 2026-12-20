@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { FrameReader, writeFrames } from "./frames.mjs";
+import { normalizeShare } from "./hand-drawn-map.mjs";
 import { imageType } from "./images.mjs";
 import { languageCodesOf } from "./scenario-languages.mjs";
 import { normalizeUses, usesAnything } from "./uses.mjs";
@@ -204,6 +205,7 @@ export class Checker {
         ...(typeof result.startDate === "string" && result.startDate ? { startDate: result.startDate.slice(0, 40) } : {}),
         ...(languageCodesOf(result.languages).length ? { languages: languageCodesOf(result.languages) } : {}),
         ...(usesAnything(result.uses) ? { uses: normalizeUses(result.uses) } : {}),
+        ...(result.mapShare ? { mapShare: normalizeShare(result.mapShare) } : {}),
         ...(answer.header.has ? { bytes: answer.header.same ? bytes : answer.bytes } : {}),
         ...(pictureOf(result.picture) ? { picture: pictureOf(result.picture) } : {}),
       };

@@ -11,6 +11,7 @@
 
 import { checkBasemapFile, checkModFile, checkScenarioFile, checkSuggestionFile } from "./content.mjs";
 import { FLAG_FILE_MAX_BYTES, flagFileText, readFlagFile } from "./flag-file.mjs";
+import { normalizeShare } from "./hand-drawn-map.mjs";
 import { imageType } from "./images.mjs";
 import { checkPicture, describeChange } from "./pictures.mjs";
 import { looksLikeSvg, sharedRasteriser, withinBudget } from "./svg.mjs";
@@ -122,6 +123,8 @@ const dataFile = async (check, bytes, type, ctx) => {
     ...(findings.languages?.length ? { languages: findings.languages } : {}),
     // What it uses of the hub's other posts (uses.mjs).
     ...(usesAnything(findings.uses) ? { uses: normalizeUses(findings.uses) } : {}),
+    // How much of the hand-drawn map is in it (hand-drawn-map.mjs).
+    ...(findings.mapShare ? { mapShare: normalizeShare(findings.mapShare) } : {}),
   };
 };
 

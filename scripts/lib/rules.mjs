@@ -36,6 +36,7 @@ export class Findings {
   #known = new Set();
   #repairs = new Map(); // what was put right -> how many times
   renamed = []; // [from, to] for entries of a zip
+  mapSample = new Set(); // the sampled points of the maps in the file (hand-drawn-map.mjs)
 
   // A whole sentence, without its full stop. The first dozen are kept and the
   // rest only counted: a file can be made to have millions.

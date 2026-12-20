@@ -19,6 +19,7 @@ import { quoted } from "./util.mjs";
 export const COMMENT_MARKER = "<!-- hub-files -->";
 export const NOTICE_MARKER = "<!-- hub-suggestion -->";
 export const TEST_MARKER = "<!-- hub-test -->";
+export const HELD_MARKER = "<!-- hub-held -->";
 
 const WHAT = { scenario: "scenario file", flag: "flag", basemap: "basemap" };
 
@@ -67,6 +68,21 @@ export const problemComment = (kind, problems, { released = false } = {}) => com
     ? "Nothing needs changing in the post: this is tried again automatically, and this comment goes away once it works."
     : "Edit this post (⋯ → Edit) to fix it. It is checked again on every edit, and this comment goes away once the file is in.",
   ...(released ? ["", "Until then the hub keeps the version of this post that was released before."] : []),
+]);
+
+// On a post the hub itself put under review (sync.mjs): its map is largely the
+// hand-drawn world map the game no longer ships (hand-drawn-map.mjs).
+export const heldComment = ({ ofMap, ofUpload }) => comment([
+  HELD_MARKER,
+  "### 🔍 Held for review: this map is close to one the hub can't share",
+  "",
+  ofMap >= ofUpload
+    ? `The map in this post's file holds ${Math.round(ofMap * 100)}% of the old hand-drawn world map, which is no longer part of Open Historia.`
+    : `${Math.round(ofUpload * 100)}% of the map in this post's file comes from the old hand-drawn world map, which is no longer part of Open Historia.`,
+  "",
+  "The post is out of circulation until a maintainer has looked at it. If you move the scenario onto the game's current world map, or onto a map of your own, and attach the new file here, say so in a comment.",
+  "",
+  "Maintainers: taking the **review** label off puts the post back, and this file is not held again.",
 ]);
 
 // On a scenario post, once for each person whose suggestion was removed.

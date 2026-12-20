@@ -7,6 +7,11 @@
 # out of the index until the label comes off (the "Reviews" workflow lists
 # what is built on it).
 #
+# A new file whose map shares more than 30% of the old hand-drawn world map (or
+# is itself made of more than 30% of it) is put under review by this workflow,
+# before it is ever listed (scripts/lib/hand-drawn-map.mjs). Taking the label
+# off clears that file for good.
+#
 # Every run looks at every post, so a run that was skipped or failed is made
 # up by the next one: nothing here depends on which post started it. It runs
 # when a post is opened, edited, closed, reopened or deleted, when a comment
