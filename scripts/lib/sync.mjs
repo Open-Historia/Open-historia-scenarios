@@ -18,6 +18,9 @@
 //     whenever its text changes, because its author cannot reopen it;
 //   - a post that left the hub (its label removed, deleted, closed as "not
 //     planned") has its copies deleted, and its download count kept;
+//   - a post whose map is largely the hand-drawn map the game no longer ships
+//     (hand-drawn-map.mjs) is put under review before it is ever listed. One
+//     a maintainer takes out of review is not held again for the same file;
 //   - a suggestion (a comment with a .zip on a scenario post) is checked where
 //     it is. One the game could not use, or should not, is deleted, and its
 //     author told why in a notice on the post;
@@ -32,12 +35,14 @@
 
 import { contentTypeOf } from "./check.mjs";
 import { duration, sharedChecker } from "./checker.mjs";
-import { COMMENT_MARKER, NO_FILE, SLOW_TEXT, TEST_NOTES, problemComment, spoken, suggestionNotice, testComment } from "./comments.mjs";
+import { COMMENT_MARKER, NO_FILE, SLOW_TEXT, TEST_NOTES, heldComment, problemComment, spoken, suggestionNotice, testComment } from "./comments.mjs";
+import { normalizeShare, tooMuchShared } from "./hand-drawn-map.mjs";
 import { buildIndex } from "./index.mjs";
 import { languageCodesOf } from "./scenario-languages.mjs";
 import {
   KINDS,
   MAX_FILE_BYTES,
+  REVIEW_LABEL,
   TEST_LABEL,
   TEST_RELEASE,
   TEST_RELEASE_NOTES,
@@ -115,7 +120,7 @@ export const normalizeState = (raw) => {
       pipeline: Number(record.pipeline) || 1,
       bodyHash: current ? String(record.bodyHash ?? "") : "",
       // The checked copies that are released (for a version 1 post: its unchecked ones).
-      files: list(record.files).filter((file) => file?.asset).map((file) => ({ source: file.source, primary: Boolean(file.primary), asset: file.asset, ...(file.update?.id ? { update: file.update } : {}), ...(file.picture?.id ? { picture: file.picture } : {}), ...(file.repairs ? { repairs: file.repairs } : {}), ...(file.seen !== undefined ? { seen: file.seen } : {}), ...(file.dated ? { dated: true } : {}), ...(typeof file.startDate === "string" && file.startDate ? { startDate: file.startDate } : {}), ...(languageCodesOf(file.languages).length ? { languages: languageCodesOf(file.languages) } : {}), ...(file.usesRead ? { usesRead: true } : {}), ...(usesAnything(file.uses) ? { uses: normalizeUses(file.uses) } : {}) })),
+      files: list(record.files).filter((file) => file?.asset).map((file) => ({ source: file.source, primary: Boolean(file.primary), asset: file.asset, ...(file.update?.id ? { update: file.update } : {}), ...(file.picture?.id ? { picture: file.picture } : {}), ...(file.repairs ? { repairs: file.repairs } : {}), ...(file.seen !== undefined ? { seen: file.seen } : {}), ...(file.dated ? { dated: true } : {}), ...(typeof file.startDate === "string" && file.startDate ? { startDate: file.startDate } : {}), ...(languageCodesOf(file.languages).length ? { languages: languageCodesOf(file.languages) } : {}), ...(file.usesRead ? { usesRead: true } : {}), ...(usesAnything(file.uses) ? { uses: normalizeUses(file.uses) } : {}), ...(file.mapShare ? { mapShare: normalizeShare(file.mapShare) } : {}), ...(file.mapRead ? { mapRead: true } : {}), ...(file.mapNew ? { mapNew: true } : {}) })),
       // Files of this repository's older releases that the post links directly.
       hosted: [...list(record.hosted), ...list(record.files).filter((file) => file?.hosted).map((file) => ({ source: file.source, primary: Boolean(file.primary), ...file.hosted }))],
       released: record.released ?? null,
@@ -129,6 +134,8 @@ export const normalizeState = (raw) => {
       closedByUs: Boolean(record.closedByUs),
       // Under review (posts.mjs REVIEW_LABEL): released or not, it is out of the index.
       ...(record.review ? { review: true } : {}),
+      // The file this workflow held for its map, and the comment that says so.
+      ...(typeof record.held?.sha256 === "string" ? { held: { sha256: record.held.sha256, comment: record.held.comment ?? null } } : {}),
       ...(typeof record.retry?.at === "string" ? { retry: { at: record.retry.at, hash: String(record.retry.hash ?? "") } } : {}),
     };
   }
@@ -299,7 +306,7 @@ export const syncHub = async ({
   const hubAddresses = [...postAddresses];
   const hub = () => ({ addresses: hubAddresses, repos: hubRepos, assets: [...assetsByName.keys()] });
 
-  const summary = { posts: onHub.size, copied: 0, kept: 0, deleted: 0, retired: 0, commented: 0, problems: 0, deferred: 0, closed: 0, reopened: 0, dated: 0, read: 0, review: 0, updateCopies: 0, tests: tests.size, suggestionsKept: 0, suggestionsDeleted: 0 };
+  const summary = { posts: onHub.size, copied: 0, kept: 0, deleted: 0, retired: 0, commented: 0, problems: 0, deferred: 0, closed: 0, reopened: 0, dated: 0, read: 0, review: 0, held: 0, mapsRead: 0, updateCopies: 0, tests: tests.size, suggestionsKept: 0, suggestionsDeleted: 0 };
   const report = { posts: [], tests: [], suggestions: [] };
 
   // ---- copies in the releases ---------------------------------------------------
@@ -552,7 +559,7 @@ export const syncHub = async ({
           result.outcome = "waiting";
           continue;
         }
-        files.push({ source: want.source, primary: want.primary, asset, ...(update ? { update } : {}), ...(picture ? { picture } : {}), ...(checked.repairs.length ? { repairs: checked.repairs } : {}), ...(kind === "scenario" && want.primary ? { dated: true, ...(checked.startDate ? { startDate: checked.startDate } : {}), ...(checked.languages?.length ? { languages: checked.languages } : {}), usesRead: true, ...(checked.uses ? { uses: checked.uses } : {}) } : {}) });
+        files.push({ source: want.source, primary: want.primary, asset, ...(update ? { update } : {}), ...(picture ? { picture } : {}), ...(checked.repairs.length ? { repairs: checked.repairs } : {}), ...(kind === "scenario" && want.primary ? { dated: true, ...(checked.startDate ? { startDate: checked.startDate } : {}), ...(checked.languages?.length ? { languages: checked.languages } : {}), usesRead: true, ...(checked.uses ? { uses: checked.uses } : {}) } : {}), mapRead: true, ...(checked.mapShare ? { mapShare: checked.mapShare, mapNew: true } : {}) });
         result.outcome = checked.repairs.length ? "repaired" : "as is";
         result.repairs = checked.repairs;
         result.copy = asset.name;
@@ -690,6 +697,30 @@ export const syncHub = async ({
         delete record.retry;
       }
     }
+    // Its map is largely the hand-drawn map: under review from this very run,
+    // so the index never lists it. Only for a file checked since the hub
+    // compares maps; an older one is measured below and named in the log.
+    const heavy = record.files.find((file) => file.mapNew && tooMuchShared(file.mapShare) && file.asset.sha256 !== record.held?.sha256);
+    if (heavy || (record.held && !record.held.comment && record.review)) {
+      try {
+        if (heavy) {
+          if (!record.review) {
+            record.review = true; // even when the label cannot be put on just now: tried again next run
+            summary.review += 1;
+            entry.review = true;
+            await client.addLabel(number, REVIEW_LABEL);
+          }
+          record.held = { sha256: heavy.asset.sha256, comment: record.held?.comment ?? null };
+          summary.held += 1;
+          log(`#${number}: under review, its map shares ${Math.round(heavy.mapShare.ofMap * 100)}% of the hand-drawn map (${Math.round(heavy.mapShare.ofUpload * 100)}% of its own)`);
+        }
+        const about = record.files.find((file) => file.asset.sha256 === record.held.sha256);
+        if (about?.mapShare) record.held.comment = await putComment(number, record.held.comment, heldComment(about.mapShare));
+      } catch (error) {
+        log(`#${number}: could not be put under review for its map just now (${error?.message || error})`);
+      }
+    }
+
     const problems = record.problems;
     entry.problems = problems.map((problem) => problem.text);
     for (const problem of problems) log(`#${number} (${kind}): ${problem.text}`);
@@ -741,6 +772,34 @@ export const syncHub = async ({
       }
     } catch (error) {
       log(`#${number}: could not be closed or reopened (${error?.message || error})`);
+    }
+  }
+
+  // A map released before the hub compared maps is measured from its checked
+  // copy, a few a run (a download that is no import: `skip`). It is not held
+  // for it: the log names it, and the maintainers decide.
+  let measuring = 0;
+  for (const [key, record] of Object.entries(state.posts)) {
+    if ((record.kind !== "scenario" && record.kind !== "basemap") || !record.released || record.pipeline !== PIPELINE) continue;
+    const file = record.files.find((one) => one.primary);
+    if (!file || !assetsById.has(file.asset.id)) continue;
+    if (file.mapRead) {
+      if (!record.review && !file.mapNew && tooMuchShared(file.mapShare)) log(`#${key}: released, and its map shares ${Math.round(file.mapShare.ofMap * 100)}% of the hand-drawn map (${Math.round(file.mapShare.ofUpload * 100)}% of its own)`);
+      continue;
+    }
+    if (measuring >= maxDatings || late()) continue;
+    measuring += 1;
+    try {
+      const got = await client.download(file.asset.url, { maxBytes: MAX_FILE_BYTES });
+      record.skip[file.asset.id] = (Number(record.skip[file.asset.id]) || 0) + 1;
+      file.mapRead = true;
+      if (got.tooLarge) continue;
+      const checked = await checker.postFile({ kind: record.kind, primary: true, bytes: got.bytes, label: spoken(file.source, { kind: record.kind, primary: true }), hub: hub(), timeoutMs: postCheckMs });
+      if (checked.mapShare) file.mapShare = checked.mapShare;
+      summary.mapsRead += 1;
+      if (!record.review && tooMuchShared(file.mapShare)) log(`#${key}: released, and its map shares ${Math.round(file.mapShare.ofMap * 100)}% of the hand-drawn map (${Math.round(file.mapShare.ofUpload * 100)}% of its own)`);
+    } catch (error) {
+      log(`#${key}: its map could not be measured just now (${error?.message || error})`);
     }
   }
 

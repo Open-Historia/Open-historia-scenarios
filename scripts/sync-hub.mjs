@@ -113,6 +113,8 @@ const lines = [
   `${summary.copied} checked file(s) uploaded, ${summary.kept} kept as they were, ${summary.deleted} deleted; ${unchanged} post(s) unchanged; ${summary.retired} post(s) off the hub cleared.`,
   `${summary.problems} post(s) with a file problem; ${summary.commented} comment(s) written.`,
   ...(summary.review ? [`${summary.review} post(s) under review, left out of the index.`] : []),
+  ...(summary.held ? [`${summary.held} post(s) put under review for a map that is largely the old hand-drawn one.`] : []),
+  ...(summary.mapsRead ? [`${summary.mapsRead} older map(s) compared with the old hand-drawn one.`] : []),
   ...(summary.read ? [`${summary.read} older scenario file(s) read again for what they use of other posts.`] : []),
   `${summary.suggestionsKept} suggestion(s) checked and kept, ${summary.suggestionsDeleted} deleted; ${Object.keys(index.suggestions).length} listed.`,
   ...(autoClose ? [`${summary.closed} post(s) closed, ${summary.reopened} reopened.`] : []),
